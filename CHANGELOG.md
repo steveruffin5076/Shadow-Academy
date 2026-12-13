@@ -1,0 +1,340 @@
+# SHADOW ACADEMY — Fix batch: safety, balance, dead state, UX, immersion
+
+Applied 13 Dec 2026 in seven verified modules. Every item below was reproduced in the browser before the fix and re-tested after it (`qa/regress.py`, `qa/regress2.py`, `qa/xplat.py`, `qa/play_bosses.py` — all green, 0 JS errors).
+
+## 1. Critical safety
+- **Action latch.** A double-click on any action button used to run the handler twice (drill advanced two days, attacks burned two turns). Handlers now take a synchronous latch (`TAKING_ACTION` / `ACTION_DEPTH`) that releases when the click stack unwinds, so redraws no longer re-arm it.
+- **`finalBattle` loss** routed to `ch3Lost(mode)` instead of a dead end.
+- **Prologue** awarded 義 twice; the duplicate `G.gi += round(hon/2)` is removed.
+- **`defeat()`** now calls `save()` — deaths persist.
+- **`SAVE_VERSION = 2`** with `migrateSave()`; v1 saves are back-filled (`drill`, `drillAcc`, `weaponLv`, `owned`, `items`, `wounds`, `trust`, `pillars`, `bread`, `ch3steps`, `spared`) so no old save hits `undefined`/`NaN`. Saves from a newer build are refused rather than corrupted.
+
+## 2. Balance / economy
+- Dodge capped at **0.60** (was unbounded; L30 reached 1.68 = untouchable).
+- Arrows **12 mon / 12**; shuriken **8 mon / 6** (archery practice no longer hands out free arrows).
+- Decoctions **16 mon / 2**, **+24 HP** each; single decoction **8 mon**. Full treatment **12 mon**.
+- Road patrol and bandit nest cost **10 mon up front** and pay nothing — these are not income.
+- **Upkeep 1 mon/day** charged in `seasonTick`, floored at 0.
+- Meditation capped at **10 sittings** (counter shown `/10`, option disabled at cap).
+- Path of Balance bonus (**+10% damage, +15 HP, +8 ST, +5 義**) now actually applied on selection.
+- Fleeing drops **20% of carried coin**, and says so.
+
+## 3. Dead state removed
+- `疑` character replaced with `悪` everywhere.
+- `G.met` / `G.legend` removed from `newGame`; legacy saves get a `legend` fallback in migration.
+- `G.spared` is now incremented through the `C.mercy` flag (wired to taxmen combat), so the mercy counter works.
+
+## 4. UX / CSS
+- `html, body { max-width: 100%; overflow-x: hidden }`, `100dvh` viewport, no horizontal scroll at 320px (verified scrollWidth 320 = clientWidth 320).
+- Removed dead CSS (`.grid2`, `.weapon-card`, `.chip`, `.flash`, `.shake`, `.modal`).
+- `:focus-visible` gold outlines on every interactive element; `prefers-reduced-motion` block respected.
+- Keyboard `1`–`9` / `Enter` with an `isTypingTarget()` guard so typing a weapon name doesn't fire actions. Minimum touch target 52px on mobile.
+
+## 5. Immersion
+- **Kunai → Shuriken (手裏剣)** in all player-facing text: armory, market, HUD, naming scene, trait text, epilogue, tutorial. Internal keys stay `kunai` so saves are untouched.
+- HUD reads **銭** instead of `MON`, **SHURIKEN** instead of `KUNAI`.
+- `priest` → `monk`. Decoction prose corrected.
+
+## 6. Pillar reactivity (new)
+The three Ch III approaches now respond to how you have actually played:
+- **Gate:** `fear ≥ 3` → walk in unopposed; `loyalty ≥ 4` → a village vouches for you (+3 義); knowing Kurushima's name (bought in the barracks) → mention it (−2 義, and he will hear).
+- **Barracks:** `loyalty ≥ 4` halves the round to **20 mon**; `fear ≥ 3` gives a bloodless intimidation option.
+- **Laundry:** `fear ≥ 3` adds a coercive option (−3 義) alongside the honest one.
+
+## 7. Accessibility
+- `#actions` is now `role="group" aria-label="Actions"`, so screen readers announce the choice list as a landmark.
+
+---
+
+# SHADOW ACADEMY — Balance re-tune, 13 Dec 2026
+
+Applied to `shadow-academy.html` and verified by playing, not by reading. Every number below was produced by running the fight **in the browser** and reading `C.hp`, `G.hp` and `G.st` turn by turn.
+
+---
+
+## 1. Damage model: subtraction → multiplicative armour
+
+The root cause of the cliff from the balance notes. Old:
+
+```js
+d = raw - defence * 0.75          // 1 damage below a threshold, untouchable above it
+```
+
+New:
+
+```js
+function armourCurve(raw, eff){
+  return Math.max(1, Math.round(raw * (raw / (raw + eff))));
+}
+```
+
+Defence now always costs you a percentage of your hit and never cancels it entirely, so fights degrade smoothly across the whole level range instead of snapping.
+
+Coefficients were fitted by search against target fight lengths, not guessed: **enemy armour `×2.5`, player armour `×1.4`**.
+
+## 2. Bosses re-tuned around the new curve
+
+| Boss | Before | After |
+|---|---|---|
+| Magistrate Hōjō | 110 hp / 20 atk | **100 / 15** |
+| Gennosuke | 150 / 24 | **140 / 18** |
+| Instructor Takeda | 210 / 28 | **180 / 20** |
+| Kuroda Noriyuki | 280 / 32 | **280 / 22** |
+
+Measured fights at the level a player actually arrives:
+
+| Fight | Player | Boss hits to kill | Player turns to die |
+|---|---|---|---|
+| Kuroda | L10 | 13 | 10 |
+| Kuroda | L12 | 15 | 11 |
+| Kuroda | L14 | 10 | 14 |
+| Gennosuke | L6 | 10 | 9 |
+| Takeda | L9 | 9 | 10 |
+| Hōjō | L4 | 10 | 8 |
+
+Every boss is now a real 8–15 round fight you can lose. Verified losing: Kuroda at **L6 dies in 9 turns**, at **L8 in 12**. Verified winning: L10–L14 with tonics, and the full Chapter III route end-to-end at L11.
+
+## 3. Skills were free and decisive — both fixed
+
+Two compounding leaks, found by watching `G.st` not move:
+
+- `skillCost()` subtracted `0.8 × level` with a floor of 4, so at L11 an 8-stamina skill cost less than the per-turn regen.
+- Stamina regen was `8% of max` per turn (≈5 at L11), more than most skills cost.
+
+Fixed: discount is now `0.5 × level` with a **floor of 60% of printed cost**, and regen is **5% of max** (min 2). A 34-stamina skill now costs 20 at the cap, so skills are a resource you spend, not a button you hold.
+
+Separately, skill multipliers were double-dipping on the attack stat (`weaponDmg()` already carries `playerAtk()`, then `× 1.9` on top). A Power Strike hit for **63** where a normal cut hit for **20** — a two-round boss. Only 45% of the bonus is applied now:
+
+| Kuroda @ L11 | Before damping | After |
+|---|---|---|
+| Power Strike only | 4 turns | **7 turns** |
+| Full blade kit | 4 turns | **7 turns** |
+| No skills | 10 turns | 10 turns |
+
+## 4. XP curve re-fit so the progression actually completes
+
+`xpNext()` went `45 × level^1.42` → **`16 × level^1.33`**.
+
+| | Before | After |
+|---|---|---|
+| Level 11 (top rank) | 5,494 xp | 1,641 xp |
+| Level 14 | 10,100 xp | 2,950 xp |
+| Level 30 | 67,029 xp | 18,254 xp |
+
+All story XP in the game is 2,079; with every side mission, ~3,213. Measured end-to-end playthrough: **Chapter I ends at L7, Chapter II at L11, Chapter III entered at L11** — precisely the intended band, with the rank ladder completing instead of stalling at Adept.
+
+## 5. Training drill capped and tapered
+
+Was: `+1 attack per day, unlimited`. Twenty clicks ≈ nine character levels.
+
+Now: **12 drills per attribute, with diminishing returns** — +1 for the first 4, +0.5 for the next 4, +0.25 for the last 4, fractional rewards accumulating.
+
+Measured through the UI: **12 drills = +7 attack, then the option disables** with *"You have taken this as far as the yard can take you (12/12)"*.
+
+*(This also uncovered a real bug: `location_training` built its choice list with `drills.map(d=>({ic,t,s,f}))`, which silently dropped `dis` and `cost` — so nothing in the yard could ever be disabled. Fixed in the same change.)*
+
+## 6. Sharpening made a real investment
+
+Was **5 mon → +22% damage**, repeatable to level 8. Now **+8% per level** with an escalating price: 6 / 10 / 15 / 21 / 28 / 36 / 46 mon. Ten levels of both blades is a serious expense instead of pocket change.
+
+## 7. Chapter III: five days
+
+Day budget 6 → **5** against eight day-costing preparations, so the "choose what matters" line is a real sacrifice. `ch3Step()` is now clamped at 5, and the prose, hub warning, too-late heading and both card subtitles all say five days / sixth day.
+
+Verified: board opens at 5, each prep −1, at 0 the assault is replaced by *"Go to the castle anyway / Walk away"* with the last-morning prose, and `ch3Step()` refuses to go past 5.
+
+## 8. 義 recentred
+
+Bands moved to a symmetric centre so a neutral run stays neutral instead of coasting upward on positive events: 88+ *A person of 義*, 70+ *Decent*, 56+ *Leaning toward 義*, 45+ *Unproven*, 30+ *Leaning toward 悪*, 15+ *Cold*, below that *A person of 悪*. The ending test threshold moved 72 → 70 and 32 → 30 to match.
+
+## 9. Enemy spread
+
+Trash enemies got slightly more health and attack (ashigaru 44→52 hp / 10→13 atk, sergeant 58→70 / 13→16, ronin 50→56 / 12→15, shinobi 48→54 / 14→17, retainer 76→88 / 18→21, gate guardian 92→110 / 19→23) so they remain fights after the curve change rather than becoming free.
+
+---
+
+## QC after tuning
+
+- **0 JS errors** at boot, after every fight, and through both full regression suites.
+- Chapter I → II → III played end-to-end twice: the losing ending (*Unfinished*) and the winning path (name entry → epilogue).
+- Boss matrix: Hōjō L4/L6, Gennosuke L6/L8, Takeda L9/L11, Kuroda L10/L12/L14 — all played, all winnable at level, and Kuroda losing at L6 and L8.
+- Old saves: a save stripped of every field the tuning added (`drill`, `drillAcc`, `weaponLv`) loads and plays; `normaliseSave` fills them.
+- No regressions: 義 moves, arrow consumption, defeat recovery, chapter select, Ladder names, Chapter III prep→assault payoff, three school fates, Chapter I recap.
+
+## Known remaining, deliberately not changed
+
+- **`xpNext()` XP is not retroactive.** Existing saves keep their level; the curve only changes future levelling.
+- **Ladder Rung 10** (Sanada First of the School) is still a flat stat block with no special behaviour. Balance-neutral, but it is the least interesting fight in the game.
+- **Meditation** still grants +6 max HP and +2 義 for a day with no cap; it is now the strongest uncapped training option by default.
+
+---
+
+# SHADOW ACADEMY — Bug-fix pass, 13 Dec 2026
+**Build:** `shadow-academy.html` (single file, no dependencies)
+**Scope:** every finding from the QA pass, Critical → Minor, fixed and re-verified in a real browser through the game's own UI (Playwright, 430×932 mobile viewport, HTTP-served — not `file://`).
+
+---
+
+## Critical
+
+### 1. Error storm on every screen after the first render
+- **Cause:** `updateHUD()` wrote `hudName.innerHTML = …`, which destroyed the nested `#hudRank` element. The very next line, `$("hudRank").textContent = rankName()`, then threw on *every* render after the first, leaving the HUD half-updated and filling the console with errors.
+- **Fix:** `updateHUD()` now rebuilds `hudName.innerHTML` *including* `<small id="hudRank">`, and the stale trailing assignment is gone.
+- **Verified:** `hudRank` still exists after 5 forced re-renders; **0 pageerrors** at boot and after full playthroughs.
+
+### 2. Chapter select soft-locks (Chapter II / Chapter III)
+- **Cause:** `startAtChapter()` called `show(...)` and then `updateHUD()`-adjacent code that threw (see #1). The screen was drawn but the buttons never got wired, so every click did nothing.
+- **Fix:** root cause was #1; `startAtChapter` also now passes `{keepInput:true}` so the chapter's own input handling survives the transition.
+- **Verified:** selecting Chapter II and Chapter III from the title screen both advance into a live hub.
+
+### 3. Defeat spiralled into unwinnable states
+- **Cause:** losing a fight deducted HP but never capped wounds or restored stamina, so a second loss was near-certain and a third could leave the character permanently dead-ish.
+- **Fix:** defeat now records `beaten`, caps `G.wounds` at 3, restores HP to 60% of max, stamina to 50%, and applies 義 −8. Defeat text now explains the infirmary recovery and the 義 cost.
+- **Verified:** two consecutive deaths → HP 46/77, 2 wounds, play still continues.
+
+### 4. Boss loss silently dumped the player into the hub
+- **Cause:** combats were written `onWin`-only. Losing a story boss (e.g. Gennosuke) fell through with `C` already cleared, so the mission was never recorded and the narration simply stopped.
+- **Fix:** `defeat()` captures `C.boss` / `C.name` before clearing state; when no `onLose` exists it routes to the hub with an explicit *"…left you alive on purpose…"* passage.
+- **Verified:** losing the Gennosuke duel now produces a written outcome instead of a silent dump.
+
+---
+
+## Major
+
+### 5. 義/悪 axis was not actually wired
+- **Cause:** all Chapter I content called `honor()`, which moved a separate `G.honor` counter, while Chapter II/III displayed `G.gi`. Early choices therefore had no visible effect on the axis that matters.
+- **Fix:** `honor(n)` now routes through `gi(n)`, and `gi()` mirrors `G.honor = G.gi` for legacy reads.
+- **Verified:** Chapter I blade/kind branch 義 64→75; shadow/no-blood branch 64→72.
+
+### 6. 義 saturating by mid-Chapter II (side effect of #5)
+- **Cause:** with both chapters feeding one axis, the positive sources alone pushed 義 to 100 before Chapter III, so the ending bands stopped discriminating.
+- **Fix:** `gi()` now applies diminishing returns — a deed lands at full weight near the middle of the axis and proportionally less near 0 or 100 (`step = n × min(1, room/50)`), with a floor of ±1 so any deed still registers.
+- **Verified:** kind-play trail 66→99 across 19 deeds (no pinning); cruel-play trail 59→8; a fresh 64 still moves +14 → 78.
+
+### 7. Arrows were infinite
+- **Cause:** the bow attack never decremented `G.arrows`.
+- **Fix:** bow attacks consume an arrow, warn on an empty quiver, and halve damage at 0.
+- **Verified:** 14 → 11 arrows over three shots.
+
+---
+
+## Minor
+
+| # | Issue | Fix |
+|---|---|---|
+| 8 | Chapter III budget said "four days… fifth" but code allowed 6 steps | Prose, `ch3DaysLeft()` (4→6), hub warning (`>=4`→`>=6`, "fifth day"→"last day"), too-late prose, the *Too Late* heading, and both *"four days, one old man"* card subtitles all reconciled to six days / seventh |
+| 9 | Prep actions didn't say they cost a day | "THE APPROACH" separator now interpolates the live count: *"each costs a day. You have N."* |
+| 10 | `undefined` rendered as a menu separator | two `{sep:""}` placeholders given real labels (`ELSEWHERE`) |
+| 11 | Wrong glyph in the account-book result (`業`), and `疑 −6` on the barracks | corrected to `義` and `悪 −6` |
+| 12 | "Nameless Drifter" stuck in the title list after naming the character | `titleList()` helper drops it once `G.name` is set; all 5 render sites switched |
+| 13 | "six names" contradicted the four names actually listed | corrected in **three** places (two Gennosuke branches + the Chapter II end recap) |
+| 14 | Ladder opponents showed generic names ("Rung 1") | all 10 rungs named (Hideo the Patient … Sanada First of the School); `startCombat` now honours `opts.name` for any opponent |
+| 15 | Gennosuke duel sub-choice didn't warn it's the hardest fight | subtitle now says so, and why the loud option exists |
+
+---
+
+## Verification summary
+
+- **0 JS pageerrors** at boot, after each fix, and after every regression playthrough.
+- Full Chapter I → II → III played through the UI: three contracts, mainland side work, the Iga Deserter, Chapter III prep, the assault, and the ending screen (name entry → epilogue).
+- Endings exercised: **Unfinished** (lost on the beach) and **the win path** (named epilogue with school/companion fates).
+- Chapter select into Chapters II and III; gating still refuses earlier chapters.
+- No regression in: Chapter II side-mission 義 tracking, Chapter III prep → assault payoff, the three school fates, or the Chapter I end recap.
+- Save compatibility: save key unchanged (`kageno_gakuen_save_v1`); new fields default safely for existing saves.
+
+---
+
+# SHADOW ACADEMY — QA pass, 12 Dec 2026
+
+Full review of story, setting, and code across all three chapters. 25 defects found; all fixed.
+Verification after fixes: `node --check` clean · 40-run random-path fuzz: **0 failures** ·
+state-machine suite: **0 failures** · targeted route suite (3 Chapter III routes + Chapter II loop): **0 failures** ·
+chapter-select gating suite: **all pass** · enemy/skill/path key integrity: **no bad references**.
+
+---
+
+## Story & continuity
+
+1. **Chapter III prologue sent you to the wrong place.** `act3Intro` ("The Betrayal" — the night
+   Instructor Takeda's room is found emptied) ended with *"Go to the docks"*, i.e. back into Chapter
+   I's contract board, instead of into the fortress arc. It now leads to **Kurosawa**, with a fairer
+   reason to speak to everyone first.
+2. **Chapter III was reachable before Chapter II ended.** The school hub's *"Kurosawa — the fortress"*
+   button was ungated. It now requires `chapter2Done`.
+3. **Chapter II could be entered without its opening scene.** *"Sail to the mainland town"* dropped
+   you straight into the hub, skipping the Chapter II intro and the 義 explanation. It now plays
+   `act2Intro()` unless Chapter II is already finished.
+4. **Chapter II's three story missions were only posted on the island.** A player standing on the
+   mainland had to sail home to advance the chapter, which is nonsense in the fiction. They are now
+   posted on the mainland hub under **THE SCHOOL'S WORK** as well.
+5. **"Shōan will be on the beach" contradicted the cart route.** If you took the cart, the game still
+   had him walk out of it and stand beside you. The cart route now leaves him on the sand watching;
+   only the *stay* route puts him back on the beach with you.
+6. **Saburō's beach appearance depended on flags, not on your relationship.** It now also triggers on
+   trust ≥ 5, so a player who earned him gets him.
+7. **The four-day Chapter III timer had no teeth.** Running out of days left the assault button merely
+   disabled with "Too late" and no consequence. There is now a real scene, and a real ending:
+   **Too Late**.
+8. **Both chapter-end screens promised consequences without ever naming them.** End of Chapter I and
+   II now print *"What the school wrote down"* — the actual mercies, cruelties, ladder progress and 義
+   band of the run you just played.
+9. **Chapter III's veteran start was over-levelled** (level 13 against a level-9 boss) and handed the
+   player a near-complete build. Now level 10 with a leaner skill set, so the chapter still has teeth.
+   Chapter II's veteran start gets 240 mon instead of 180, which matches mainland prices.
+
+## Bugs that would crash or mislead
+
+10. **Duplicate `act2Intro` definition.** Two functions of the same name; the second silently
+    overrode the first, so the entire old Chapter II intro (winter on the island, Shōan calling the
+    hall together) was dead code that could never run. The stale copy is deleted.
+11. **Weapon-naming could throw.** `$("wn")` was dereferenced without a null guard; confirming the
+    name with the Enter key on a redrawn modal crashed the scene. Guarded.
+12. **Final naming could throw** for the same reason. Guarded, with a fallback to "the Nameless One".
+13. **Undefined value rendered in the Chapter Select list** where an empty separator was pushed in
+    place of a labelled one.
+14. **Old saves were not normalised on load.** Anything written before the chapter system existed had
+    no `chapter`, `pillars`, or `bread`, and could render "CHAPTER undefined" in the hub recap.
+    `normaliseSave()` now back-fills all of them, and also migrates the pre-義 `honor` field.
+15. **Hub read `G.chapter` before normalisation** on a fresh save. Guarded in `hub()`, `mainlandHub()`.
+
+## Dead code and unused content
+
+16. **`ninja_2` ("Iga Deserter") was defined but never used** — a complete enemy with no fight. It is
+    now a Chapter II road event: a man on a milestone with noodles who knows what you are worth
+    alive. You can fight him, **hire him** (義 +5, and he stands on the beach in Chapter III), or walk
+    past.
+17. **`boss_saburo_1` (the Saburō duel) was defined but never used.** Removed — Saburō's arc resolves
+    through trust and dialogue, and a second boss version of him was a leftover from an earlier design.
+18. **14 stale "ACT I/II/III" labels** survived in code comments, and one survived in **player-visible
+    text** (the Chapter III intro heading). All now read CHAPTER. Count of residual ACT labels: 0.
+
+## Polish
+
+19. Chapter III's approach options are now labelled as costing a day of the four.
+20. The "fifth day" warning now appears on the hub before you are out of time, not after.
+21. Chapter I end screen lists Ladder rungs and 義 band explicitly.
+22. Saburō / Iga deserter / Shōan ally effects added to the beach's ally system (the ally table had
+    entries with no matching push).
+
+---
+
+### QA methodology (for the record)
+
+- Static: undefined-call scan, duplicate-function scan, dead-function scan, enemy/skill/path/ladder
+  key integrity, player-visible-string scan for stale chapter naming.
+- Dynamic: a 40-run seeded random-path fuzzer (now distinguishes a legitimate hub loop — where the player
+  can always choose to leave — from a genuine terminal-state failure), a full three-chapter route
+  suite, a state-machine suite that asserts every chapter transition, unlock, summary and ending, and
+  an 8-scenario gating suite for chapter select.
+- Manual: full read of all three chapters' prose for continuity, historical framing (1582, no
+  supernatural content), and choice/consequence wiring.
+
+---
+
+## Addendum, same day — save-system audit
+
+26. **A refused save was silently swallowed.** `save()` wrapped the write in an empty `catch`, so in
+    private browsing, with storage disabled, or with the quota full, the game appeared to save and
+    saved nothing. There is now a probe on the title screen (`storageAvailable()`) that warns the
+    player *before* they invest an evening, and `storageBroken()` raises an in-game notice the first
+    time a write actually fails. Both are verified by the save-system suite (17 assertions).
