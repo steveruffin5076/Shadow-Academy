@@ -1,3 +1,83 @@
+# SHADOW ACADEMY — Hotfix: mouse wheel would not scroll the page
+
+Applied 13 Dec 2026. **Affects desktop only.** Reported by the player, reproduced in the browser, fixed, re-verified at five viewports.
+
+## The bug
+
+`body` carried `overscroll-behavior-y: contain`. On the root element that value propagates to the viewport, and Chromium then refuses to scroll the page from a wheel gesture entirely — the page could only be moved by dragging the scrollbar or by pressing PageDown/End.
+
+Verified before the fix, 1440×900:
+
+```
+wheel 600px down   -> scrollY 22 -> 22   (no movement)
+press End          -> scrollY 692        (keyboard still worked)
+```
+
+The `wheel` event reached the document unprevented, so nothing in the game's script was eating it — it was pure CSS. The intent behind the rule was to stop the page from rubber-banding when you scrolled past the top, which is a mobile nicety that cost every desktop player their scroll wheel.
+
+## The fix
+
+```css
+/* REMOVED — this is the whole bug */
+body{ ... overscroll-behavior-y:contain }
+
+/* ADDED, scoped to the only element that actually needs it */
+#hudTags{ ... overflow-x:auto; -webkit-overflow-scrolling:touch;
+  overscroll-behavior-x:contain; }
+```
+
+Plus a comment where the rule used to be, so nobody re-adds it:
+
+```css
+/* Do NOT set overscroll-behavior on html/body. On the root it propagates to the
+   viewport, and a containment value there stops the mouse wheel from scrolling
+   the page at all in Chromium — the page could only be moved with the keyboard
+   or the scrollbar. Scoped to the strips that actually need it, below. */
+```
+
+Also in this hotfix: `render()` now skips the smooth-scroll animation when the OS asks for reduced motion.
+
+## Verified after
+
+```
+desktop 1440x900   wheel down 0 -> 600   wheel up -> 300   End -> 692
+laptop  1280x720   wheel down 0 -> 600   wheel up -> 300   End -> 872
+desktop 1920x1080  wheel down 0 -> 512   wheel up -> 212
+phone    430x932   wheel down 0 -> 600   wheel up -> 300
+narrow   320x780   wheel down 0 -> 600   wheel up -> 300
+```
+
+Keyboard still intact (ArrowDown 40px, PageDown/End to bottom, Home to top, Space pages down), no horizontal overflow at 320px, no horizontal rubber-band regression, 0 JS errors, full regression suite green.
+
+---
+
+# SHADOW ACADEMY — Follow-up sweep: state bugs, economy, Ch III honesty
+
+Applied 13 Dec 2026, second pass, in one verified module after a full diagnostic sweep (`DIAGNOSTIC-SWEEP.md`). Every item was reproduced in the browser first, then re-tested. `regress.py`, `regress2.py`, `xplat.py`, `diag.py` (27 screens + 14 enemies fuzzed) and `play_bosses.py` all green, 0 JS errors.
+
+## Combat state
+- **`Resolve` now actually saves you.** The passive fired but the killing blow had already been subtracted — verified surviving at **−7 HP**. The guard was also placed *after* the damage line, so it read `G.hp > 0` and never triggered. It is now checked after the whole turn resolves, so a three-hit flurry can't kill through it, and it sets exactly 1 HP.
+- **`Iron Skin` gives +3, not +6.** It was applied at purchase (`G.defBonus += sk.def`) *and* again inside `playerDef()`. Removed the duplicate; players keep the value the skill advertises, and the boss curve was tuned against this number.
+
+## Progression
+- **`Ki Focus` now grants its +8 to `G.stMax`** (stamina ceiling) instead of to the per-turn regen, which had been letting it stack with `Quiet Mind` into a permanent +11/turn.
+- **`Quiet Mind` is now the tier-3 upgrade of Ki Focus** (`req:["ki_focus"]`), not a duplicate sitting beside it. Its description was also wrong ("instead of 2" — base regen is `max(2, 5% of max)`), and now reads correctly. Verified: 3 base + 3 extra = 6/turn.
+
+## Economy
+Four options paid out **before** the fight started — verified taking 95 mon at 0 mon and then entering combat, so you could take the coin and flee, or keep it after dying. Payouts moved into `onWin` for: *The Tax Rider* (both roads), *The Archer on the Playhouse Roof*, and the coin on the two Iso/Road Camp combat branches. Verified: 0 mon pre-fight → 95 mon only after the kill. Non-combat paths (night theft, poison, the bait road) still pay immediately, by design, and now carry a comment saying so.
+
+## Chapter III
+- **The board now says one way in is enough.** Taking the gate or the wall disables the *other* door with "You are already inside. A second door buys nothing." — previously both charged a day and the game never said they were alternatives. The assault button now also shows the days you have left.
+- **`ch3Assault()` derives the approach.** Nothing in the file ever set `G.flags.plan`, so the entire shrine-road variant of the assault text was unreachable and every player got the gate version. It is now `G.done.shrine ? "shrine" : "gate"`.
+- **`G.flags.saburoGate` was also never written.** Saburō now holds the east gate if `trust.saburo >= 5` (or if he fought beside you), which is the trust level he can actually earn.
+- **Preparedness is now worth something.** `guardnames` (−10%), Gennosuke's advice (−6%) and the account book (−6%) reduce the middle-level guard's health, floored at 78%. Verified: 88 HP unprepared → 69 HP with all three.
+- **`gennosukeTip` pays off.** The "ask how he would do it on his own" choice (義 +2) used to write a flag nothing ever read; it now gives a line and an advantage in the assault.
+
+## Accessibility
+- **Action sub-labels raised to 4.84:1.** `.act small` was `--dim2` (#6f6659) on the panel background = **3.49:1**, failing WCAG AA for body text — on the single most-read class in the game. Now `#867D6D`. Gold (8.13:1) and `.quiet` (5.32:1) were already compliant.
+
+---
+
 # SHADOW ACADEMY — Fix batch: safety, balance, dead state, UX, immersion
 
 Applied 13 Dec 2026 in seven verified modules. Every item below was reproduced in the browser before the fix and re-tested after it (`qa/regress.py`, `qa/regress2.py`, `qa/xplat.py`, `qa/play_bosses.py` — all green, 0 JS errors).

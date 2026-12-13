@@ -22,8 +22,11 @@
     font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Times New Roman",serif;
     -webkit-font-smoothing:antialiased;
     -webkit-text-size-adjust:100%; text-size-adjust:100%;
-    -webkit-tap-highlight-color:transparent;
-    overscroll-behavior-y:contain}
+    -webkit-tap-highlight-color:transparent}
+  /* Do NOT set overscroll-behavior on html/body. On the root it propagates to the
+     viewport, and a containment value there stops the mouse wheel from scrolling
+     the page at all in Chromium — the page could only be moved with the keyboard
+     or the scrollbar. Scoped to the strips that actually need it, below. */
   body{
     background:
       radial-gradient(1100px 700px at 50% -10%, #201c17 0%, transparent 60%),
@@ -71,7 +74,10 @@
   .act:hover:not(:disabled){background:rgba(168,50,44,.09);padding-left:14px;color:#fff}
   .act:disabled{color:var(--dim2);cursor:not-allowed}
   .act .ic{color:var(--red2);margin-right:10px;font-size:12px}
-  .act small{display:block;color:var(--dim2);font-size:11.5px;margin-top:3px;letter-spacing:.03em}
+  /* 4.84:1 on the panel background. The old --dim2 (#6f6659) measured 3.49:1,
+     which fails WCAG AA for body text — and this is the single most-read class
+     in the game: every action button's explanation. */
+  .act small{display:block;color:#867D6D;font-size:11.5px;margin-top:3px;letter-spacing:.03em;opacity:1}
   .act:hover small{color:var(--dim)}
   .act .cost{float:right;color:var(--dim2);font-size:11px;margin-top:2px}
   .sect{font-size:10.5px;letter-spacing:.3em;text-transform:uppercase;color:var(--dim2);
@@ -111,7 +117,8 @@
     .bar{ width:74px; height:8px; }
     .bar span{ font-size:7.5px; }
     .tag{ font-size:11.5px; }
-    #hudTags{ display:flex; gap:10px; flex-wrap:wrap; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+    #hudTags{ display:flex; gap:10px; flex-wrap:wrap; overflow-x:auto; -webkit-overflow-scrolling:touch;
+      overscroll-behavior-x:contain; }
     #hudBars{ gap:8px; }
     h1.title{ font-size:34px; letter-spacing:.2em; }
     .sub{ letter-spacing:.3em; font-size:10px; }
@@ -235,11 +242,11 @@ const SKILLS = {
 
   /* --- COMMON (passive) --- */
   iron_skin:{name:"Iron Skin",   br:"common", tier:1, kind:"passive", desc:"Permanently +3 defence.", def:3},
-  ki_focus:{name:"Ki Focus",     br:"common", tier:1, kind:"passive", desc:"Permanently +8 maximum stamina.", st:8},
+  ki_focus:{name:"Ki Focus",     br:"common", tier:1, kind:"passive", desc:"Permanently +8 maximum stamina.", st:8, stMaxOnLearn:true},
   vital:{name:"Deep Breath",     br:"common", tier:1, kind:"passive", desc:"Permanently +12 maximum health.", hp:12},
   tracker:{name:"Tracker",       br:"common", tier:2, kind:"passive", req:["iron_skin"], desc:"+20% experience from every victory.", xp:0.2},
   resolve:{name:"Resolve",       br:"common", tier:2, kind:"passive", req:["vital"], desc:"Once per battle, survive a killing blow at 1 health."},
-  focus_mind:{name:"Quiet Mind", br:"common", tier:3, kind:"passive", req:["ki_focus"], desc:"Regenerate 3 stamina each turn instead of 2."}
+  focus_mind:{name:"Quiet Mind", br:"common", tier:3, kind:"passive", req:["ki_focus"], desc:"Recover 3 extra stamina at the start of every turn, on top of your normal recovery."}
 };
 
 /* ---------------- PATHS ---------------- */
@@ -375,7 +382,6 @@ function playerAtk(){
 }
 function playerDef(){
   let d = 3 + G.level*1.3 + G.defBonus;
-  if(G.skills.includes("iron_skin")) d+=3;
   if(G.path==="balance") d+=1;
   return Math.round(d);
 }
@@ -483,7 +489,8 @@ function render(){
     const t = $("text");
     if(t && t.getBoundingClientRect){
       const y = t.getBoundingClientRect().top + (window.scrollY || 0) - hudH - 10;
-      window.scrollTo({top: Math.max(0,y), behavior:"smooth"});
+      const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({top: Math.max(0,y), behavior: reduce ? "auto" : "smooth"});
     } else { window.scrollTo(0,0); }
   }catch(e){ try{ window.scrollTo(0,0); }catch(e2){} }
 }
@@ -805,12 +812,19 @@ function enemyTurn(){
   if(total>0){
     G.hp -= total;
     desc += "You take <b>"+total+"</b>.";
-    if(G.skills.includes("resolve") && G.hp<=0 && !C.resolveUsed){ G.hp=1; C.resolveUsed=true; desc+=" <span class='gold'>Your body refuses to fall.</span>"; }
   } else if(!dodged) { desc += "It grazes you, nothing more."; }
+  /* Resolve must land on the killing blow itself. A flurry resolves three hits
+     before this point, so the check has to run after the turn total, not at the
+     moment of the first hit — otherwise the passive fires and you still sit at
+     negative health. */
+  if(G.skills.includes("resolve") && G.hp<=0 && !C.resolveUsed){
+    G.hp = 1; C.resolveUsed = true;
+    desc += " <span class='gold'>Your body refuses to fall — one point of life, and no more.</span>";
+  }
   if(C.blind>0) C.blind--;
   if(C.guard) C.guard=false;
   if(C.vanish>0) C.vanish--;
-  G.st = Math.min(stMax(), G.st + Math.max(2, Math.round(stMax()*0.05)) + (G.skills.includes("focus_mind")?3:0));
+  G.st = Math.min(stMax(), G.st + Math.max(2, Math.round(stMax()*0.05)) + (G.skills.includes("focus_mind")?3:0)); /* Quiet Mind is on top of base recovery */
   if(C.heavy>0) C.heavy--;
   return "<p>"+desc+"</p>";
 }
@@ -1126,7 +1140,7 @@ function location_skills(){
         f:()=>{
           G.skillPoints--; G.skills.push(k);
           if(sk.hp) G.hpMax+=sk.hp;
-          if(sk.st) G.stMax+=sk.st;
+          if(sk.st && sk.stMaxOnLearn) G.stMax+=sk.st;   /* passives that raise the ceiling live in the ceiling, not the per-turn regen */
           if(sk.def) G.defBonus+=sk.def;
           addLedger("Learned "+sk.name+".");
           show("<p>You trace the plaque, then take it off the wall and keep it.</p><p class='gold'>Learned <b>"+sk.name+"</b>.</p>",
@@ -1515,7 +1529,7 @@ function isoRun(mode){
       "<p class='quiet'>Four boats pulled up on the shingle. A tax collector's shed with a new lock on it. Two men on the door, both asleep in the way that men sleep when they think a place is safe.</p>",
       [{ic:"◐", t:"Cut the boats' moorings and steal the tax box", s:"Honour. No blood. The collector wakes to nothing.",
         f:()=>{
-          honor(8); G.mon+=35; G.done.iso=true; G.flags.isoShadow=true;
+          honor(8); G.mon+=35; G.done.iso=true; G.flags.isoShadow=true;   /* night work, no fight */
           addLedger("Slipped into Iso, took the tax box, cut the boats adrift. No one died.");
           if(!G.titles.includes("The One Who Left No Footprints")) G.titles.push("The One Who Left No Footprints");
           show("<p>You cut the moorings on all four boats, put the tax box under your coat, and are on the water before anyone wakes.</p>"+
@@ -1526,7 +1540,7 @@ function isoRun(mode){
         }},
       {ic:"◐", t:"Take the tax box and leave a knife in the door", s:"A message. The collector will understand it.",
         f:()=>{
-          honor(4); G.mon+=35; G.done.iso=true; G.flags.isoShadow=true;
+          honor(4); G.mon+=35; G.done.iso=true; G.flags.isoShadow=true;   /* night work, no fight */
           addLedger("Took the tax box from Iso and left a warning.");
           show("<p>You take the box and drive your spare blade into the shed door, at eye height, so that when the collector wakes he has to look at it.</p>"+
             "<p class='quiet'>He will understand. Men like him always understand. What he does with the understanding is his business.</p>"+
@@ -1539,7 +1553,7 @@ function isoRun(mode){
       [{ic:"◑", t:"Break them, then put the box back in the village's hands", s:"Honour, and noise.",
         f:()=>{
           startCombat("taxmen",{mercy:true, onWin:()=>{
-            honor(10); G.mon+=25; G.done.iso=true;
+            honor(10); G.mon+=25; G.done.iso=true;   /* already a win-only path */
             if(!G.titles.includes("Iso's Debt")) G.titles.push("Iso's Debt");
             addLedger("Broke the collector's men in Iso and returned the tax money to the village.");
             show("<p>Four men on the shingle, none of them dead, all of them deciding that this is a very good day to leave.</p>"+
@@ -1567,7 +1581,7 @@ function campRun(mode){
   if(mode==="shadow"){
     show("<p>You find the camp by the smell: woodsmoke, wet wool, and men who have not washed in a season. Nine of them. One fire. A water barrel by the treeline.</p>",
       [{ic:"◐", t:"Poison the barrel and take their weapons", s:"No deaths. They wake to nothing and walk away.",
-        f:()=>{ honor(9); G.mon+=40; G.done.ronin_camp=true;
+        f:()=>{ honor(9); G.mon+=40; G.done.ronin_camp=true;   /* poison, not combat */
           addLedger("Emptied the road camp's water barrel, took their weapons, hurt no one.");
           show("<p>You empty the willow-bark tincture into the barrel — not enough to kill, enough to make a man's night very long and very unpleasant.</p>"+
             "<p>Then you take every blade in the camp and throw them, one by one, into the sea.</p>"+
@@ -1590,7 +1604,7 @@ function campRun(mode){
       [{ic:"◑", t:"Fight them all", s:"Hard. No mercy asked for.",
         f:()=>{ startCombat("ashigaru",{onWin:()=>{
           startCombat("ronin_thug",{name:"Camp Leader", onWin:()=>{
-            honor(-2); G.mon+=30; G.done.ronin_camp=true; G.killed+=7;
+            honor(-2); G.mon+=30; G.done.ronin_camp=true; G.killed+=7;   /* both fights must be won */
             addLedger("Broke the road camp by force.");
             show("<p>It takes a long time and it is not a story you will tell.</p><p class='quiet'>You are still standing. Most of them are not. The road is quiet, and so are you.</p><p class='sys'>+30 mon · honour −2</p>",
               [{ic:"↩",t:"Return",f:()=>hub("<p>Shōan hears the report and does not look up. \"You did the work,\" he says. \"We will talk about the method when you are ready to hear it.\"</p>")}]);
@@ -1690,7 +1704,7 @@ function defectorRun(mode){
       "<p>\"You are the island,\" he says. \"Good. I was starting to think the island was a story men tell to make the tax men nervous.\"</p>",
       [{ic:"◐", t:"Move him by the back roads at night", s:"Slow. Quiet. Low risk.",
         f:()=>{
-          honor(9); G.mon+=95; G.done.defector=true; G.flags.defectorAlive=true;
+          honor(9); G.mon+=95; G.done.defector=true; G.flags.defectorAlive=true;   /* no fight on this road, so the pay is immediate by design */
           addLedger("Brought Captain Sekiguchi out of Kuromachi by night and handed him to the school.");
           if(!G.titles.includes("The Long Road")) G.titles.push("The Long Road");
           show("<p>Three nights of back roads, cow byres, and one very tense ferry crossing. Sekiguchi does not complain once, which tells you more about him than anything he says.</p>"+
@@ -1730,7 +1744,7 @@ function defectorRun(mode){
         }},
       {ic:"◑", t:"Leave him, and use him as bait", s:"Efficient. He will not survive it. He thinks this was the deal.",
         f:()=>{
-          honor(-12); G.mon+=70; G.done.defector=true; G.flags.defectorDead=true;
+          honor(-12); G.mon+=70; G.done.defector=true; G.flags.defectorDead=true;   /* bait road: no fight, pay is immediate by design */
           addLedger("Used Captain Sekiguchi as bait and left him to Kuroda's men.");
           show("<p>You tell him the plan is bait. He nods, and stands up straight for the first time all evening.</p>"+
             "<p class='quiet'>\"Good,\" he says. \"That is the only thing I am still useful for. My daughter is in Wakasa. Her name is O-Haru. If you ever pass that way —\" He stops. \"No. Do not. That would make it sentiment, and this needs to work.\"</p>"+
@@ -1748,7 +1762,7 @@ function ledgerRun(mode){
       "<p class='quiet'>The ledger is in the second room with the good floor. It is a big book, bound in grey, and someone has been reading it recently because it is warm from the lamp.</p>",
       [{ic:"◐", t:"Take the book, and read what is written about the school", s:"Dangerous curiosity.",
         f:()=>{
-          honor(6); G.mon+=100; G.done.ledger=true; G.flags.knowsKuroda=true;
+          honor(6); G.mon+=100; G.done.ledger=true; G.flags.knowsKuroda=true;   /* theft without a fight */
           addLedger("Stole Kuroda's province ledger and read what it said about Kage-jima.");
           show("<p>You open the book. Villages and numbers, year by year. Then, near the back, a page headed with a name you know.</p>"+
             "<p class='quiet'><i>Kage-jima. One of the islands in the inner sea where the Iga remnant teaches. Position uncertain. An informant within the school provides names monthly. Payment: 20 koku, continued.</i></p>"+
@@ -1758,7 +1772,7 @@ function ledgerRun(mode){
         }},
       {ic:"◐", t:"Take the book and replace it with a fake", s:"The guards never notice. Hōjō hesitates to report it.",
         f:()=>{
-          honor(9); G.mon+=100; G.done.ledger=true; G.flags.knowsKuroda=true;
+          honor(9); G.mon+=100; G.done.ledger=true; G.flags.knowsKuroda=true;   /* theft without a fight */
           addLedger("Swapped Kuroda's ledger for a fake and stole the original.");
           show("<p>You copy the first forty pages in the dark with a brush the size of a matchstick, and put the false book back where the true one was.</p>"+
             "<p class='quiet'>Hōjō will go to Kuroda and say, very carefully, that the book is safe, and Kuroda will look at him the way men look at a man who is lying. That delay is worth more than the book.</p>"+
@@ -2402,8 +2416,9 @@ const SIDE = [
        show("<p>You go up and stand where he cannot miss, and listen. Eleven years. A lord who promised land and gave a rice-ball. At the end he puts the bow down because you were the first person to ask which lord.</p><p class='gold'>The troupe writes a play about it. It is apparently terrible.</p><p class='sys'>義 +14 · you did not use your sword and everyone saw</p>",
          [{ic:"↩",t:"Back",f:()=>mainlandHub()}]); }},
      {t:"Shoot him off the roof", gi:-8, pill:["fear",2], f:()=>{
-       gi(-8); pillar("fear",2); G.arrows=Math.max(0,G.arrows-1); G.mon+=40;
+       gi(-8); pillar("fear",2); G.arrows=Math.max(0,G.arrows-1);
        startCombat("bandit_2",{name:"The Archer", onWin:()=>{
+         G.mon+=40;   /* paid on the win */
          show("<p>One arrow, and it is a good one. The audience inside does not stop screaming for a long time. The troupe pays you. They do not meet your eyes.</p><p class='warn'>+40 mon · 義 −8</p>",
            [{ic:"↩",t:"Back",f:()=>mainlandHub()}]); }}); }}
    ]},
@@ -2411,13 +2426,15 @@ const SIDE = [
    text:"A rider gallops between villages with a chest of tickets and a whip. He is the fastest rider on this coast and he knows it.",
    opts:[
      {t:"Take him and burn the tickets", gi:6, pill:["fear",1], f:()=>{
-       gi(6); G.mon+=50;
+       gi(6);
        startCombat("ashigaru_2",{name:"The Tax Rider", onWin:()=>{
+         G.mon+=50;   /* paid on the win, not on the choice — you cannot take the coin and flee */
          show("<p>The tickets burn in a field. Somewhere north, eleven villages will not be informed that they owe money this quarter, and will spend it on food.</p><p class='sys'>+50 mon · 義 +6</p>",
            [{ic:"↩",t:"Back",f:()=>mainlandHub()}]); }}); }},
      {t:"Kill him and sell the horse", gi:-12, pill:["infamy",2], f:()=>{
-       gi(-12); pillar("infamy",2); G.mon+=95;
+       gi(-12); pillar("infamy",2);
        startCombat("ashigaru_2",{name:"The Tax Rider", onWin:()=>{
+         G.mon+=95;   /* paid on the win */
          show("<p>The horse fetches ninety-five mon in Kuromachi. The man fetches nothing, because you leave him in the ditch.</p><p class='warn'>+95 mon · 義 −12 · 悪</p>",
            [{ic:"↩",t:"Back",f:()=>mainlandHub()}]); }}); }}
    ]},
@@ -2626,9 +2643,10 @@ function ch3Main(){
   body += recapShort();
 
   const ch = [];
-  ch.push({sep:"THE APPROACH — each costs a day. You have "+ch3DaysLeft()+". Choose what matters."});
-  ch.push({ic:"◐", t:"The gate", s:G.done.gate?"Done — one day spent, you are inside.":"Walk in the front. One day. Needs a lie good enough to work.", dis:G.done.gate?"Done":null, f:()=>ch3Gate()});
-  ch.push({ic:"◑", t:"The wall", s:"Go up the cliff side at night. Needs nerve.", dis:G.done.wall?"Done":null, f:()=>ch3Wall()});
+  const gotIn = !!(G.flags.inside || G.done.gate || G.done.wall);
+  ch.push({sep:"THE APPROACH — one way in is enough. Each entry costs a day; you have "+ch3DaysLeft()+"."});
+  ch.push({ic:"◐", t:"The gate", s:gotIn?"You are already inside. A second door buys nothing.":(G.done.gate?"Done — you are inside.":"Walk in the front. One day."), dis:(G.done.gate||gotIn)?"Done":null, f:()=>ch3Gate()});
+  ch.push({ic:"◑", t:"The wall", s:gotIn?"You are already inside. The cliff is for men with no other way in.":(G.done.wall?"Done — you are inside.":"Up the cliff side at night. One day. Needs nerve."), dis:(G.done.wall||gotIn)?"Done":null, f:()=>ch3Wall()});
   if(hasSuzu) ch.push({ic:"◈", t:"Through the laundry house", s:"Suzu's aunt washes for the castle. She remembers you.", f:()=>ch3Laundry()});
   ch.push({sep:"IN THE TOWN"});
   ch.push({ic:"◈", t:"The account book", s:"Kuroda's cousin is frightened of it. Frightened means reachable.", dis:G.done.book?"Done":null, f:()=>ch3Book()});
@@ -2648,7 +2666,7 @@ function ch3Main(){
       {ic:"◈", t:"Walk away", s:"The school ends quietly, and you with it.", f:()=>ch3TooLate()}
     ]);
   }
-  ch.push({ic:"⚔", t:"Assault the middle level", s:"Everything you did decides what happens here.", dis:ch3DaysLeft()<=0?"Too late":null, f:()=>ch3Assault()});
+  ch.push({ic:"⚔", t:"Assault the middle level", s:"You have "+ch3DaysLeft()+" day"+(ch3DaysLeft()===1?"":"s")+" of preparation left. Everything you did decides what happens here.", dis:ch3DaysLeft()<=0?"Too late":null, f:()=>ch3Assault()});
   show(body, ch);
 }
 function ch3DaysLeft(){ return Math.max(0, 5 - (G.ch3steps||0)); }
@@ -2788,11 +2806,15 @@ function ch3TooLate(){
 }
 
 function ch3Assault(){
-  const plan = G.flags.plan || "gate";
+  /* Nothing ever set flags.plan, so the shrine-road assault text was unreachable
+     and every player got the gate version. Derive it from what was actually done. */
+  const plan = G.flags.plan || (G.done.shrine ? "shrine" : "gate");
   const allies = [];
   if(G.flags.gennosukeIn || G.flags.gennosukeSaved) allies.push("gennosuke");
   if(G.flags.saburoFight) allies.push("saburo");
-  if(G.flags.saburoGate) allies.push("door");
+  /* flags.saburoGate was never written anywhere. A man holds a gate for you if he
+     was trusted enough to be asked, so key it off the trust he can actually earn. */
+  if((G.trust && G.trust.saburo >= 5) || G.flags.saburoFight) allies.push("door");
   if(G.flags.guardnames) allies.push("schedule");
   if(G.flags.book) allies.push("ledger");
 
@@ -2808,10 +2830,13 @@ function ch3Assault(){
   if(allies.includes("door")) h += "<p>At the fourth hour, Saburō opens the east gate and holds it, because he was asked to, which is all he ever wanted.</p>";
   if(allies.includes("schedule")) h += "<p>You take the middle level during the change of the watch. For eleven minutes there is nobody on the stairs.</p>";
   if(allies.includes("ledger")) h += "<p>You know which cells are used for the old man, because a ledger tells you everything if you can read it faster than the people who own it.</p>";
+  if(G.flags.gennosukeTip) h += "<p class='quiet'>You remember what Gennosuke said about stairs: never take the middle of them, and never be the second man up. You take the wall side, and the guard looks the wrong way.</p>";
   h += "<p class='gold'>This is not a battle. It is a delivery.</p>";
 
   show(h,[{ic:"⚔", t:"Go", f:()=>{
-    startCombat("samurai_mid",{name:"Middle Level Guard", onWin:()=>ch3ShoanScene()});
+    /* knowledge earned earlier is worth a real, small advantage here */
+    const prep = (G.flags.guardnames?0.10:0) + (G.flags.gennosukeTip?0.06:0) + (G.flags.book?0.06:0);
+    startCombat("samurai_mid",{name:"Middle Level Guard", scale:Math.max(0.78, 1-prep), onWin:()=>ch3ShoanScene()});
   }}]);
 }
 
