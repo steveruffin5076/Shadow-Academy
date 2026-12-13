@@ -1,3 +1,187 @@
+# SHADOW ACADEMY — The ending now tells you what it needs
+
+Applied 13 Dec 2026. No balance numbers changed.
+
+## What the measurement found
+
+The final battle was the one fight a player could be **mathematically unable to win, with no warning**. Player damage multiplies; Kuroda's armour is flat 16. Result, fixed stats (L9, atk+14, def+12), 4 trials each:
+
+| Katana level | Result |
+|---|---|
+| 1 | L L L L |
+| 2 | L L L L |
+| 3 | W W W L |
+| 4 | W W W W |
+
+Weapon level alone decided the ending. A player who spent their coin on decoctions instead of the anvil could not win Chapter III, and nothing in the game said so.
+
+## Fix 1 — the pre-fight scene is now honest
+
+`bladeReadiness()` runs once, immediately before the beach, and prints one line based on where the player's blade actually is:
+
+- **Level 1–2:** *"Your blade is at level 1. Against a man in dō armour that is not enough edge — you will be swinging at a wall. The school's smith would take 6 mon to fix that, and there is still time to walk back down and pay him."*
+- **Level 3:** *"Serviceable against armour. The smith would still take 15 mon to make it better than serviceable."*
+- **Level 4+:** *"Your edge is as fine as Kanae can make it. That is the only part of this you could have prepared better, and you did."*
+
+It names the real cost from the live sharpening table, so the advice is actionable. It is not a gate — the player can still walk into the fight.
+
+## Fix 2 — the Armory stops underselling itself
+
+> was: *"Raise katana or wakizashi level by 1 (+8% damage per level)."*
+> now: *"Katana or wakizashi +1 level (+8% damage). Against armour that is worth far more than it sounds — the men at the end of this story are armoured."*
+
+Same number, honest framing.
+
+## Fix 3 — attempted, measured, reverted
+
+I tried softening the gear curve against heavy targets (0.05/level instead of 0.08 when enemy defence ≥ 14). Measured result was **worse**, not better:
+
+```
+Kuroda L9, wl3:  W L W   (was W W W before the change)
+```
+
+A shallower curve lowers damage at *every* level, so it deepens the cliff instead of compressing it. Reverted; the file is byte-identical to the version before that experiment apart from the two text fixes above. The right shape for that change would be capping enemy defence rather than flattening the gear curve — not attempted here, because it retunes every boss in the game and would need a full matrix re-run.
+
+## Harness fixed
+
+`qa/play_bosses.py` read `onWin`/`onLose`, which only fire when the *Continue* button is pressed — so every win was reported as `?`. It now reads the rendered text. All seven rows resolve. The `?` results in earlier reports were this bug, not the game.
+
+---
+
+# SHADOW ACADEMY — Full audit pass: Chapter II gate, dead code, HUD boundary
+
+Applied 13 Dec 2026. Whole-file audit: every flag, every function, every CSS rule, every screen at every breakpoint.
+
+## Chapter II now matches Chapter I
+
+`The Iga Deserter` is marked `chapterEnd` and locked until `The Captain Who Left` **and** `The Province Ledger` are taken:
+
+> *Shōan will not hand you this until the smaller work is done. What you learn on the other two roads comes with you.*
+
+This was not cosmetic. Those two contracts set `defectorAlive` (puts Sekiguchi on the beach in the final battle) and `knowsKuroda` (read by the ending). Letting a player skip straight to Gennosuke quietly cost them half of Chapter III.
+
+The mainland hub also gained the same paper counter Chapter I has (`THE SCHOOL'S PAPER · 1 of 3 taken`), the story contract sorts to the bottom, and the warning now names the right chapter:
+
+> *"This is the school's own work. When it is finished, Chapter II is over and you move on. Anything left on the board stays on the board."*
+
+Verified across four board states and both chapters.
+
+## Dead code removed
+
+Audited by reference count, not by eye:
+
+| Removed | Why |
+|---|---|
+| `addTitle()`, `addChoices()`, `cLog()`, `giClass()` | zero call sites each |
+| `.fill-gi`, `.fill-aku` | only consumer was `giClass()` |
+| `--ink2`, `--ink3` | custom properties defined, never referenced |
+| `G.flags.kurodaFirst`, `kurodaFought`, `knowsTakeda`, `tsuruReal` | written, never read anywhere |
+
+No dead CSS classes remain, no duplicate function definitions, no flag is read without being written.
+
+## The HUD was 4–8px too wide on every phone
+
+`#hud` bled to the panel edges with a hard-coded `margin:0 -16px`, but `#app`'s horizontal padding is 16px only on desktop — 12px on mobile, 8px under 360px. So the header overhung the viewport by 4–8px on **every screen**, invisible only because `html,body` clip `overflow-x`.
+
+Fixed by matching the negative margin to each breakpoint's own padding. Caught a second bug doing it: the `max-width:360px` block comes *after* the mobile block and was overriding its margin, so the 320–360px range needed its own value.
+
+Verified at ten widths:
+
+```
+320 340 360 375 390 420 430 760 1024 1440
+hud flush to both edges, overflow = 0 at every one
+```
+
+## Verified
+26 screens render with no `undefined` / `NaN` / `[object` and no JS errors · 14 enemies fuzzed 40 turns each, clean · `regress.py`, `regress2.py`, `xplat.py`, `diag.py`, `play_bosses.py` all green · touch targets still 72.8px mobile / 57px desktop · no horizontal overflow at 320px.
+
+---
+
+# SHADOW ACADEMY — Chapter I now tells you what it wants
+
+Applied 13 Dec 2026. Chapter I had three contracts, one of which ended the chapter, and nothing anywhere said which. A player could take the story contract cold, or grind Road patrol indefinitely without ever learning that progress was sitting two buttons above them.
+
+## The gate
+
+`The Magistrate's Box` is now marked `chapterEnd` and locked until **both** small contracts (`Salt and Ash`, `The Road Camp`) are taken:
+
+```
+✦ The Magistrate's Box · pays 60 mon
+  Shōan will not put this in your hands until the small work is finished.
+  [Finish the open work first]
+```
+
+Verified across three board states — fresh, one-done, both-done — the lock clears at exactly the right moment and the option becomes available with its real description.
+
+## The board now reads as a list with a shape
+
+```
+THE SCHOOL'S PAPER · 0 of 3 taken. The one marked ✦ closes the chapter.
+
+ALREADY TAKEN
+  ✓ Salt and Ash — Done. What you did is written down.
+OPEN WORK
+  ◈ The Road Camp · pays 30 mon
+THE SCHOOL'S OWN WORK — ✦
+  ✦ The Magistrate's Box · pays 60 mon
+TRAINING WORK — costs coin, pays in experience only. Nothing here is a wage.
+  ◈ Road patrol · costs 10 mon
+  ◈ Clear a bandit nest · costs 10 mon
+```
+
+- Taken work moves to the top and greys out, instead of vanishing without trace.
+- A counter says how much paper exists and how much you have cleared.
+- The chapter-ending contract sits alone, in its own section, at the bottom.
+
+## Taking the story contract now warns you
+
+> *"This is the school's own work. When it is finished, Chapter I is over and you sail for the mainland. Anything left on the board stays on the board."*
+
+Because it does: `convoyRun()` sets `G.act = 2` on completion and unspent paper is left behind.
+
+## Verified
+Fresh board header reads `0 of 3 taken`; after one contract it reads `1 of 3` with the done paper moved to ALREADY TAKEN; after both, the ✦ unlock fires and the brief renders all three choices. Chapter-ending flow into the convoy scene intact. `regress.py`, `regress2.py`, `diag.py` (27 screens + 14 enemies) all green, 0 JS errors.
+
+---
+
+# SHADOW ACADEMY — Clarity pass: labels, pay wording, and the Ladder
+
+Applied 13 Dec 2026 after a screen-by-screen read of what a player actually sees. **No balance numbers changed.** One bug fixed in passing (a Ladder soft-lock).
+
+## The Ladder no longer sells what the Curriculum sells
+
+Both systems handed out the same ten techniques: winning a rung granted one, and the Curriculum sold the same one for a skill point. That made the Ladder a way to skip a purchase and the Curriculum a way to skip a fight, with nothing in the UI admitting the two doors were the same door.
+
+Rungs now grant **permanent attribute gain** instead, and techniques are Curriculum-only:
+
+| Rung | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Gains | +1 atk | +1 def | +1 agi | +1 atk | +1 def | +2 max ST | +1 agi | +1 atk | +2 def | +1 atk, +1 def |
+
+Verified: rung win leaves `G.skills` untouched, adds exactly +1 attack, advances `G.ladder` to 1.
+
+**Bug fixed in passing:** the old handler had `G.ladder = ...` *after* a `show()` in the already-known branch, so that write never ran — a repeat win left the rung permanently unfinished. The new handler writes the rung exactly once, before showing anything.
+
+## Prices now say which direction the money goes
+
+`contractBrief()` never mentioned the payout at all — the board said `25 mon` and the number was never explained again. Meanwhile day work used identical styling for the opposite meaning (you spend it).
+
+- Contracts: `25 mon` → **`pays 25 mon`**. The brief now carries *"The school pays **25 mon** when the work is done. Not before."*
+- Day work: `10 mon` → **`costs 10 mon`**, and the section header reads *"TRAINING WORK — costs coin, pays in experience only. Nothing here is a wage."*
+- "Road patrol" now says what it is: *"You pay for food and a room; what you get is experience and a hard fight."* Same for the bandit nest.
+
+## Two hub entries that lied
+
+- **"Sail to the mainland"** did not sail you to the mainland. It ran `location_mainland()` — a one-off village encounter that chains back into itself indefinitely, available from day one of Chapter I. Renamed **"Walk the island roads"**, with a sub-label saying it costs a day and pays nothing.
+- The ✦ story marker was never explained. The section header now reads *"THE WORK — ✦ marks the school's own work. One of those ends the chapter."*
+
+## Also
+
+- Mainland hub: the two road options are not wages either, and the header now says so.
+- Road patrol's end screen prints *"Training work · no pay, experience only."* so the player sees the deal confirmed, not just implied.
+
+---
+
 # SHADOW ACADEMY — Hotfix: mouse wheel would not scroll the page
 
 Applied 13 Dec 2026. **Affects desktop only.** Reported by the player, reproduced in the browser, fixed, re-verified at five viewports.

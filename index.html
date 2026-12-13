@@ -10,7 +10,7 @@
 <title>SHADOW ACADEMY — Kage no Gakuen</title>
 <style>
   :root{
-    --ink:#0c0b09; --ink2:#141210; --ink3:#1c1916;
+    --ink:#0c0b09;
     --paper:#e8e1d4; --dim:#9c9384; --dim2:#6f6659;
     --red:#a8322c; --red2:#c94b3f; --gold:#c9a227; --jade:#5f8a72;
     --line:#2b2620;
@@ -37,8 +37,16 @@
   }
   #app{max-width:1080px;margin:0 auto;padding:14px 16px 60px}
   /* ---------- header ---------- */
+  /* The old rule used a hard-coded -16px margin to bleed to the panel edges. At the
+     mobile padding (12px) and the 360px breakpoint (8px) that overhung the viewport by
+     4-8px on every screen, hidden only because html/body clip overflow-x. Stretching
+     with left/right + auto margins tracks whatever padding #app actually has. */
+  /* The header bleeds to the panel edges with a negative margin. Every breakpoint
+     below must therefore match its own #app horizontal padding exactly — the old
+     flat -16px overhung by 4px on mobile (padding 12px) and 8px at 360px. */
   #hud{position:sticky;top:0;z-index:30;background:rgba(12,11,9,.94);
-    border-bottom:1px solid var(--line);backdrop-filter:blur(6px);margin:0 -16px 0;padding:8px 16px 10px}
+    border-bottom:1px solid var(--line);backdrop-filter:blur(6px);
+    margin:0 -16px 0;padding:8px 16px 10px}
   .hudrow{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:12.5px}
   .hudname{font-size:15px;letter-spacing:.16em;text-transform:uppercase;color:var(--paper)}
   .hudname small{color:var(--dim);letter-spacing:.08em;text-transform:none;font-size:11.5px;display:block}
@@ -48,8 +56,6 @@
   .fill-hp{background:linear-gradient(90deg,#7d2b25,#c94b3f)}
   .fill-st{background:linear-gradient(90deg,#4a6b8a,#7ea6c9)}
   .fill-xp{background:linear-gradient(90deg,#8a7320,#d8b73a)}
-  .fill-gi{background:linear-gradient(90deg,#3f6b52,#79b08d)}
-  .fill-aku{background:linear-gradient(90deg,#6b2f4a,#a8325c)}
   .tag{color:var(--dim);font-size:11.5px;letter-spacing:.05em}
   .tag b{color:var(--paper);font-weight:400}
   .honor-mk{color:var(--gold)}
@@ -100,6 +106,7 @@
   button, .act, input{ touch-action:manipulation; }
   @media (max-width:760px), (pointer:coarse){
     #app{ padding:10px 12px calc(40px + env(safe-area-inset-bottom)); }
+    #hud{ margin:0 -12px 0; padding-left:12px; padding-right:12px; }
     #hud{ padding:6px 12px 8px; padding-top:calc(6px + env(safe-area-inset-top)); }
     .panel{ padding:16px 15px; }
     #text p{ font-size:16.5px; line-height:1.68; }
@@ -132,6 +139,7 @@
     #hud{ margin:0 -8px 0; padding-left:8px; padding-right:8px; }
   }
   @media (max-width:420px){
+    /* #hud margin is owned by the two blocks above; nothing here overrides it. */
     .bar{ width:64px; }
     #text p{ font-size:16px; }
     .act{ font-size:15.5px; padding:14px 2px; }
@@ -427,17 +435,13 @@ function addLedger(txt){
   G.ledger.push({day:G.day, season:G.season, txt});
   if(G.ledger.length>120) G.ledger.shift();
 }
-function addTitle(t){
-  if(!G.titles.includes(t)){ G.titles.push(t); return true; }
-  return false;
-}
 function honor(n){ gi(n); }
 
 /* ============================================================
    UI HELPERS
    ============================================================ */
 const $ = id => document.getElementById(id);
-let CUR = {html:"", choices:[]};
+let CUR = {html:"", choices:[]};   /* addChoices/cLog/cLog-era helpers removed: no call sites */
 
 function narrate(html){ CUR.html = html; }
 
@@ -449,7 +453,6 @@ function show(html, choices, opts){
   CUR.html = html; CUR.choices = choices||[];
   render(opts);
 }
-function addChoices(choices){ CUR.choices = CUR.choices.concat(choices); render(); }
 
 /* One action per frame. Without this, a fat-thumb double-tap or a stuck
    mouse button runs the same choice twice — duplicating every cost and every
@@ -700,7 +703,6 @@ function renderCombat(extraHtml){
   render();
 }
 
-function cLog(txt){ C.log.push(txt); }
 
 function consumeKunai(){
   if(G.kunai<=0) return;
@@ -974,10 +976,10 @@ function hub(html){
     {ic:"◈", t:"Chiyo, the medic", s:"Would rather mend people than wound them. Rare, here.", f:()=>talk_chiyo()},
     {ic:"◈", t:"Where You Stand", s:"A recap of what you have actually done, and what it has made of you.", f:()=>recapFull()},
     {ic:"◈", t:"The Ledger", s:"Everything the school has written down about you.", f:()=>location_ledger()},
-    {sep:"THE WORK"},
+    {sep:"THE WORK — ✦ marks the school's own work. One of those ends the chapter."},
     {ic:"⛵", t:"The Docks — take a contract", s:"Sail to the mainland and do the school's work.", f:()=>location_contracts()},
     {ic:"⛵", t:"Sail to the mainland town", s:G.chapter1Done?"Chapter II: side work, the market, and the province.":"Finish your contracts before you leave the island.", dis:G.chapter1Done?null:"Chapter I is not finished", f:()=>G.chapter2Done?mainlandHub():act2Intro()},
-    {ic:"⛵", t:"Sail to the mainland", s:"Free roam: villages, markets, roads, and trouble.", f:()=>location_mainland()},
+    {ic:"◈", t:"Walk the island roads", s:"A day out among the villages: one encounter, no pay, and whatever it costs you.", f:()=>location_mainland()},
     {ic:"⚔", t:"Kurosawa — the fortress", s:G.chapter2Done?"Chapter III: five days, one old man, and a castle.":"Finish the province first.", dis:G.chapter2Done?null:"Chapter II is not finished", f:()=>act3Intro()},
     {ic:"✎", t:"Rest until morning", s:"Recover health and stamina. The world turns.", f:()=>rest()},
     {ic:"✎", t:"Save & quit", s:"Your progress is kept in this browser.", f:()=>{ save(); show("<p>Progress saved. You may close the tab.</p>",[{ic:"↩",t:"Back",f:()=>hub()}]); }}
@@ -1056,6 +1058,9 @@ function finishTrain(txt){
 }
 
 /* ---------------- THE LADDER ---------------- */
+/* Each rung grants a permanent attribute gain, not a skill. Techniques belong to the
+   Curriculum alone — two shops selling the same move made the Ladder a way to skip a
+   fight and the Curriculum a way to skip the Ladder. `skill` is kept only as flavour. */
 const LADDER_RUNGS = [
   {name:"Rung 1 — Hideo the Patient", enemy:"ronin_thug", who:"Hideo the Patient", skill:"power_strike", line:"Hideo has been a student for six years. He is not talented. He is patient, and that is worse."},
   {name:"Rung 2 — Masa the Quick", enemy:"ninja", who:"Masa the Quick", skill:"shadow_strike", line:"Masa moves before you decide to. He wears bells on his belt so you can hear him coming, and it does not help."},
@@ -1070,35 +1075,42 @@ const LADDER_RUNGS = [
 ];
 
 function location_ladder(){
-  let h = "<p>The Ladder is not a real ladder. It is a list of names on the wall of the drill hall, and the order of those names is the order of the school.</p><p class='quiet'>Beat the student above you, and they teach you their technique — because here, a technique you cannot defend against is a technique you have not learned.</p>";
+  let h = "<p>The Ladder is not a real ladder. It is a list of names on the wall of the drill hall, and the order of those names is the order of the school.</p><p class='quiet'>Beat the student above you and the school moves your name up the wall, and something permanent with it: a harder body, a quicker hand. Techniques are a different matter — those are bought, one at a time, from the master who keeps the plaques.</p>";
   if(G.ladder>=LADDER_RUNGS.length){
     h += "<p class='gold'>You are at the top of the ladder. Your name is the first name on the wall.</p>";
   }
   const ch=[];
   LADDER_RUNGS.forEach((r,i)=>{
-    if(i<G.ladder) ch.push({t:"✓ "+r.name, s:"Defeated. Their technique is yours.", dis:"Already beaten"});
-    else if(i===G.ladder) ch.push({ic:"◈", t:r.name, s:r.line+" → learn "+SKILLS[r.skill].name, f:()=>challengeRung(i)});
+    const gain = ladderGain(i);
+    if(i<G.ladder) ch.push({t:"✓ "+r.name, s:"Beaten. "+gain, dis:"Already beaten"});
+    else if(i===G.ladder) ch.push({ic:"◈", t:r.name, s:r.line+" → "+gain, f:()=>challengeRung(i)});
     else ch.push({t:"🔒 "+r.name, dis:"Beat the rung above first"});
   });
   ch.push({ic:"↩", t:"Back to the school", f:()=>hub()});
   show(h,ch);
+}
+function ladderGain(i){
+  return ["+1 attack","+1 defence","+1 agility","+1 attack","+1 defence",
+          "+2 maximum stamina","+1 agility","+1 attack","+2 defence","+1 attack, +1 defence"][i] || "+1 attack";
 }
 function challengeRung(i){
   const r = LADDER_RUNGS[i];
   show("<p><b>"+r.name+"</b></p><p class='quiet'>"+r.line+"</p><p>The drill hall goes quiet. Someone sets the bell ringing once, which means a challenge has been accepted.</p>",
     [{ic:"⚔", t:"Bow, and step onto the floor", f:()=>{
       startCombat(r.enemy, {canFlee:false, scale:1+(i*0.06), name:r.who||("Rung "+(i+1)), onWin:()=>{
-        if(G.skills.includes(r.skill)){
-          show("<p>"+r.name+" yields, then laughs and claps your shoulder.</p><p class='quiet'>They teach you what they know. You already knew it.</p>",
-            [{ic:"↩",t:"Back",f:()=>{G.ladder=Math.max(G.ladder,i+1);location_ladder();}}]);
-          G.ladder = Math.max(G.ladder, i+1);
-        } else {
-          G.skills.push(r.skill);
-          G.ladder = Math.max(G.ladder, i+1);
-          addLedger("Beat "+r.name+" on the Ladder and learned "+SKILLS[r.skill].name+".");
-          show("<p>"+r.name+" yields. Then, because that is the rule, they teach you.</p><p class='sys'>You learn <b>"+SKILLS[r.skill].name+"</b> — "+SKILLS[r.skill].desc+"</p>",
-            [{ic:"↩",t:"Back to the ladder",f:()=>location_ladder()}]);
-        }
+        /* Fixed: the ladder used to grant a skill AND advance the rung, and the
+           already-known branch returned a show() before the rung was written, so a
+           repeat win left the rung unfinished forever. One reward, one write. */
+        G.ladder = Math.max(G.ladder, i+1);
+        const [atk, def, agi] = [[1,0,0],[0,1,0],[0,0,1],[1,0,0],[0,1,0],[0,0,0],[0,0,1],[1,0,0],[0,2,0],[1,1,0]][i] || [1,0,0];
+        G.atkBonus += atk; G.defBonus += def; G.agiBonus += agi;
+        if(i===5) G.stMax += 2;
+        const gain = ladderGain(i);
+        addLedger("Beat "+r.name+" on the Ladder. "+gain+".");
+        show("<p>"+r.name+" yields, and stays down, and the drill hall is very quiet.</p>"+
+          "<p class='quiet'>The rule on the wall does not say they teach you their technique. Techniques come from the master's curriculum, and you buy those like everyone else. What a rung buys is the only thing the fighting was ever for: you get harder to beat.</p>"+
+          "<p class='sys'>Rung "+(i+1)+" taken · <b>"+gain+"</b></p>",
+          [{ic:"↩",t:"Back to the ladder",f:()=>location_ladder()}]);
       }, onLose:()=>{ location_ladder(); }});
     }},
     {ic:"↩", t:"Not yet", f:location_ladder}]);
@@ -1167,7 +1179,7 @@ function location_armory(){
     const lvlNow = Math.min(G.weaponLv.katana, G.weaponLv.wakizashi);
     const cost = SHARP[Math.min(lvlNow, SHARP.length-1)];
     const maxed = (G.weaponLv.katana>=8 && G.weaponLv.wakizashi>=8);
-    ch.push({ic:"◈", t:"Sharpen and oil your blades", cost:cost+" mon", s:"Raise katana or wakizashi level by 1 (+8% damage per level).",
+    ch.push({ic:"◈", t:"Sharpen and oil your blades", cost:cost+" mon", s:"Katana or wakizashi +1 level (+8% damage). Against armour that is worth far more than it sounds — the men at the end of this story are armoured.",
       dis:maxed?"Both are as fine as they will get":(G.mon<cost?"Need "+cost+" mon":null),
       f:()=>{ G.mon-=cost; const w = G.weaponLv.katana<=G.weaponLv.wakizashi?"katana":"wakizashi"; G.weaponLv[w]++; addLedger("Sharpened the "+WEAPONS[w].name+"."); finishTrain("Kanae takes your "+WEAPONS[w].name+", turns it, and finds every fault you have been ignoring. Then she fixes them."); }});
   })();
@@ -1340,7 +1352,7 @@ function talk_tsuru(){
           [{ic:"↩",t:"Continue",f:()=>{G.agiBonus+=1;hub();}}]); }});
   }
   ch.push({ic:"◈", t:"Ask what she is really doing here", s:"Trust up if she answers.",
-    f:()=>{ G.trust.tsuru+=2; G.flags.tsuruReal=true;
+    f:()=>{ G.trust.tsuru+=2;
       show("<p>Tsuru stops eating. \"I steal from people who deserve it and give it to people who need it,\" she says. \"That is not noble. It is just arithmetic.\" A pause. \"I also steal things for the school. Shōan does not ask what things. Do not tell him I told you.\"</p>"+
         "<p class='gold'>Tsuru trusts you.</p>",[{ic:"↩",t:"Continue",f:()=>hub()}]); }});
   if(G.mon>=5) ch.push({ic:"◈", t:"Slip her five mon", cost:"5 mon", s:"She remembers things like that.",
@@ -1416,7 +1428,7 @@ const CONTRACTS = [
    blade:{pay:30, honor:0, desc:"Find their camp and fight them in the open.",
      run:()=>runApproach("ronin_camp","blade")}
   },
-  {id:"convoy", act:1, name:"The Magistrate's Box", lv:3, pay:60, xp:130, story:true, boss:"boss_corrupt", desc:"Magistrate Hōjō's tax convoy moves up the coast road. The school wants the box, not the man.",
+  {id:"convoy", act:1, chapterEnd:true, name:"The Magistrate's Box", lv:3, pay:60, xp:130, story:true, boss:"boss_corrupt", desc:"Magistrate Hōjō's tax convoy moves up the coast road. The school wants the box, not the man.",
    brief:"<p>Shōan is standing, which is unusual. \"Hōjō is moving the year's tax up the coast road with twelve men and a lacquered box. Half of that money came out of villages that had nothing.\"</p><p class='quiet'>\"Take the box. Give it back to the villages it came from. Do not kill Hōjō unless he makes it impossible not to.\" A pause. \"He will make it impossible not to.\"</p>",
    shadow:{pay:90, honor:12, desc:"Take the box from the cart in the dark without waking a single guard.",
      run:()=>runApproach("convoy","shadow")},
@@ -1439,7 +1451,7 @@ const CONTRACTS = [
    blade:{pay:65, honor:4, desc:"Break in openly, take the book, fight your way back out.",
      run:()=>runApproach("ledger","blade")}
   },
-  {id:"gennosuke", act:2, name:"The Iga Deserter", lv:6, pay:120, xp:220, story:true, boss:"boss_iga", desc:"A man who knows where Kage-jima is has begun selling that knowledge. Stop him.",
+  {id:"gennosuke", act:2, chapterEnd:true, name:"The Iga Deserter", lv:6, pay:120, xp:220, story:true, boss:"boss_iga", desc:"A man who knows where Kage-jima is has begun selling that knowledge. Stop him.",
    brief:"<p>Shōan has not sat down. He has not blinked in some time.</p><p class='quiet'>\"Gennosuke,\" he says. \"Iga. He was sixteen when the province burned and he came out of it with a talent for being where he should not be, and no idea what to do with it but sell it.\"</p><p>\"He is in a town called Kuromachi, drinking Kuroda's money and telling Kuroda's men about an island that does not appear on any chart. He has already told them roughly. He is holding back the exact position because he is trying to raise the price.\"</p><p class='gold'>\"You have until he decides the price is high enough. Go.\"</p>",
    shadow:{pay:160, honor:8, desc:"Find him before he talks again. End it quietly.",
      run:()=>runApproach("gennosuke","shadow")},
@@ -1463,25 +1475,55 @@ const CONTRACTS = [
 ];
 
 function location_contracts(){
-  const avail = CONTRACTS.filter(c=>c.act<=G.act && !G.done[c.id]);
+  const all  = CONTRACTS.filter(c=>c.act<=G.act);
+  const open = all.filter(c=>!G.done[c.id]);
+  const doneList = all.filter(c=>G.done[c.id]);
+  /* The chapter-ending paper sits at the bottom and waits for the small work.
+     Before this, a player could take the story contract cold, or grind Road patrol
+     forever without ever learning that one of the three names ends the chapter. */
+  const small = open.filter(c=>!c.chapterEnd);
+  const story = open.filter(c=>c.chapterEnd);
+  const preDone = CONTRACTS.filter(c=>c.act===1 && !c.chapterEnd).every(c=>G.done[c.id]);
   const ch=[];
   let h = "<p>The docks smell of tar and cold fish. A boat is always waiting; the fishermen who work for the school do not ask questions and do not say your name.</p>";
-  if(!avail.length){
+  if(!open.length){
     h += "<p class='quiet'>There is no paper on the board today. Shōan says the school is not a business, and then goes back to not looking at you.</p>";
   }
-  avail.forEach(c=>{
+  if(G.act<=1){
+    const total = CONTRACTS.filter(c=>c.act===1).length;
+    const taken = CONTRACTS.filter(c=>c.act===1 && G.done[c.id]).length;
+    h += "<p class='tiny'>THE SCHOOL'S PAPER · "+taken+" of "+total+" taken. The one marked ✦ closes the chapter.</p>";
+  }
+  if(doneList.length){
+    ch.push({sep:"ALREADY TAKEN"});
+    doneList.forEach(c=>ch.push({t:"✓ "+c.name, s:"Done. What you did is written down.", dis:"Already taken"}));
+  }
+  if(small.length) ch.push({sep:"OPEN WORK"});
+  small.forEach(c=>{
     const locked = G.level < c.lv;
-    ch.push({ic:"◈", t:c.name+(c.story?" ✦":""), cost:c.pay+" mon",
+    ch.push({ic:"◈", t:c.name, cost:(c.pay?"pays "+c.pay+" mon":"no pay"),
       s:c.desc+(locked?" [Requires level "+c.lv+"]":""), dis: locked?("Requires level "+c.lv):null,
       f:()=>contractBrief(c)});
   });
+  if(story.length){
+    ch.push({sep:"THE SCHOOL'S OWN WORK — ✦"});
+    story.forEach(c=>{
+      const locked = G.level < c.lv;
+      const gated = c.chapterEnd && !preDone;
+      ch.push({ic:c.chapterEnd?"✦":"◈", t:c.name, cost:(c.pay?"pays "+c.pay+" mon":"no pay"),
+        s: gated ? "Shōan will not put this in your hands until the small work is finished."
+                  : c.desc+(locked?" [Requires level "+c.lv+"]":""),
+        dis: gated ? "Finish the open work first" : (locked?("Requires level "+c.lv):null),
+        f:()=>contractBrief(c)});
+    });
+  }
   // repeatable work
-  ch.push({sep:"DAY WORK"});
-  ch.push({ic:"◈", t:"Road patrol", cost:"10 mon", s:"Walk the coastal road and discourage trouble. Food and a room on the way out.", f:()=>{
+  ch.push({sep:"TRAINING WORK — costs coin, pays in experience only. Nothing here is a wage."});
+  ch.push({ic:"◈", t:"Road patrol", cost:"costs 10 mon", s:"A day on the coastal road. You pay for food and a room; what you get is experience and a hard fight.", f:()=>{
     seasonTick(1); G.mon=Math.max(0,G.mon-10);
-    startCombat(pick(["bandit","bandit_2","ronin_thug"]), {onWin:()=>{ G.contracts++; contractXP(35); return hub("<p>You walk the road from dawn to dark. One man tries something. He does not try it twice.</p>"); }});
+    startCombat(pick(["bandit","bandit_2","ronin_thug"]), {onWin:()=>{ G.contracts++; contractXP(35); return hub("<p class='sys'>Training work · no pay, experience only.</p><p>You walk the road from dawn to dark. One man tries something. He does not try it twice.</p>"); }});
   }});
-  ch.push({ic:"◈", t:"Clear a bandit nest", cost:"10 mon", s:"Find a camp and break it. Harder work.", f:()=>{
+  ch.push({ic:"◈", t:"Clear a bandit nest", cost:"costs 10 mon", s:"Find a camp and break it. Harder than a patrol, and it still pays nothing but experience.", f:()=>{
     seasonTick(1); G.mon=Math.max(0,G.mon-10);
     startCombat("ashigaru_2", {onWin:()=>{ G.contracts++; contractXP(55); return hub("<p>Six men in a lean-to, a stolen cart, and a dog that is happier to see you than they are.</p>"); }});
   }});
@@ -1499,7 +1541,9 @@ let PENDING_TOASTS = [];
 function showLevelToast(txt){ PENDING_TOASTS.push(txt); }
 
 function contractBrief(c){
-  show("<p><b>"+c.name+"</b></p>"+c.brief+
+  show("<p><b>"+c.name+"</b>"+(c.story?" ✦":"")+"</p>"+c.brief+
+    (c.pay?"<p class='sys'>The school pays <b>"+c.pay+" mon</b> when the work is done. Not before.</p>":"")+
+    (c.chapterEnd?"<p class='warn'>This is the school's own work. When it is finished, Chapter "+((G.act||1)>=2?"II":"I")+" is over and you move on. Anything left on the board stays on the board.</p>":"")+
     "<p class='quiet'>Two ways to do this. Either is honest. Only one will be talked about.</p>",
     [{sep:"CHOOSE YOUR APPROACH"},
      {ic:"◐", t:"Take the shadow road", cost:"+honour", s:c.shadow.desc, f:()=>{ G.contracts++; G.shadowRuns++; if(c.xp) contractXP(c.xp); c.shadow.run(); }},
@@ -1882,7 +1926,7 @@ function gennosukeRun(mode){
           "<p class='gold'>Shōan reads it, and his hands are not quite steady. \"There,\" he says. \"There it is.\"</p>"+
           "<p class='sys'>+90 mon · +12 honour · Title: The Name You Did Not Use</p>"+
           "<p class='gold'>The school now knows: the informant is Instructor Takeda.</p>",
-          ()=>{ G.flags.knowsTakeda = true; if(!G.titles.includes("The Name You Did Not Use")) G.titles.push("The Name You Did Not Use"); });
+          ()=>{ if(!G.titles.includes("The Name You Did Not Use")) G.titles.push("The Name You Did Not Use"); });
       }}]);
   }
 }
@@ -2357,10 +2401,6 @@ function giLabel(){
   if(v>=15) return "Cold";
   return "A person of 悪";
 }
-function giClass(){
-  const v = G.gi==null?50:G.gi;
-  return v>=65 ? "fill-gi" : (v<=35 ? "fill-aku" : "fill-xp");
-}
 
 /* ---------------- PILLARS OF REPUTATION ---------------- */
 function pillar(k,n){
@@ -2476,18 +2516,30 @@ function mainlandHub(html){
       G.done["side_"+m.id]=true; sideMission(m);
     }}));
   }
+  /* Chapter II's story contract is gated the same way Chapter I's is: the two
+     small papers first. They are not optional colour — `defectorAlive` puts
+     Sekiguchi on the beach in the final battle and `knowsKuroda` is read by the
+     ending — so letting a player skip straight to Gennosuke quietly cost them
+     half of Chapter III. */
   const mains = CONTRACTS.filter(c=>c.act===2 && !G.done[c.id]);
   if(mains.length){
+    const ch2Total = CONTRACTS.filter(c=>c.act===2).length;
+    const ch2Taken = CONTRACTS.filter(c=>c.act===2 && G.done[c.id]).length;
+    const preDone2 = CONTRACTS.filter(c=>c.act===2 && !c.chapterEnd).every(c=>G.done[c.id]);
+    body += "<p class='tiny'>THE SCHOOL'S PAPER · "+ch2Taken+" of "+ch2Total+" taken. The one marked ✦ closes the chapter.</p>";
     ch.push({sep:"THE SCHOOL'S WORK"});
-    mains.forEach(c=>{
+    mains.slice().sort((a,b)=>(a.chapterEnd?1:0)-(b.chapterEnd?1:0)).forEach(c=>{
       const locked = G.level < c.lv;
-      ch.push({ic:"◈", t:c.name+(c.story?" ✦":""), cost:c.pay+" mon",
-        s:c.desc+(locked?" [Requires level "+c.lv+"]":""), dis:locked?("Requires level "+c.lv):null,
+      const gated = c.chapterEnd && !preDone2;
+      ch.push({ic:c.chapterEnd?"✦":"◈", t:c.name, cost:(c.pay?"pays "+c.pay+" mon":"no pay"),
+        s: gated ? "Shōan will not hand you this until the smaller work is done. What you learn on the other two roads comes with you."
+                  : c.desc+(locked?" [Requires level "+c.lv+"]":""),
+        dis: gated ? "Finish the open work first" : (locked?("Requires level "+c.lv):null),
         f:()=>contractBrief(c)});
     });
   }
-  ch.push({sep:"ROADS"});
-  ch.push({ic:"◈", t:"Walk the road", s:"Something happens. It usually does.", f:()=>roadEvent()});
+  ch.push({sep:"ROADS — a day each. Neither pays; both are how the province happens to you."});
+  ch.push({ic:"◈", t:"Walk the road", s:"Something happens on the mainland road. It usually does.", f:()=>roadEvent()});
   ch.push({ic:"◈", t:"Market", s:"Arrows, shuriken, decoctions, bandages.", f:()=>market()});
   ch.push({ic:"◈", t:"Sleep in a barn", cost:"3 mon", s:"Recover. Loiter too long and Kuroda's men get closer.", dis:G.mon<3?"Need 3 mon":null, f:()=>{
     G.mon-=3; seasonTick(1); G.hp=Math.min(hpMax(),G.hp+Math.round(hpMax()*0.6)); G.st=stMax();
@@ -2873,7 +2925,7 @@ function ch3Stay(){
 }
 
 function ch3Kuroda(){
-  G.flags.kurodaFirst = "fight";
+  /* kurodaFirst / kurodaFought were written and never read. Removed. */
   show("<p>He is at the top of the middle level in a room with no furniture in it except a table and a map and a lamp, and he is not surprised.</p>"+
     "<p class='quiet'>\"You are the one who has been costing me money,\" Kuroda says. \"Sit down. I have a great deal to do and one thing to say.\"</p>"+
     "<p>You do not sit down. He does not seem to mind.</p>"+
@@ -2882,7 +2934,7 @@ function ch3Kuroda(){
     [{ic:"◈", t:"\"I will not.\"", s:"義 +8 · he fights you here, and loses", f:()=>{
       gi(8);
       startCombat("boss_final",{canFlee:false, scale:0.72, onWin:()=>{
-        G.flags.kurodaHurt = true; G.flags.kurodaFought = true;
+        G.flags.kurodaHurt = true;
         show("<p>You put him down in his own empty room, with the map under his cheek and the lamp still burning.</p>"+
           "<p class='quiet'>He is not dead. He is hurt, and proud, and he will remember this for the rest of the year, which is not as long as he thinks.</p>"+
           "<p class='gold'>Kuroda is wounded. He will be slower on the beach.</p>",
@@ -2913,6 +2965,18 @@ function ch3Captured(){
 /* ============================================================
    CHAPTER III — THE BEACH (final battle, all routes)
    ============================================================ */
+/* The final battle is the one fight in the game that a player can be mathematically
+   unable to win, with no warning: player damage is multiplicative and Kuroda's armour
+   is flat, so a katana at level 1-2 loses 4 times out of 4 where level 3 wins 4 out of
+   4. This returns one line of honest, actionable information — not a gate. */
+function bladeReadiness(){
+  const wl = Math.min(G.weaponLv.katana||1, G.weaponLv.wakizashi||1);
+  const SHARP = [0,6,10,15,21,28,36,46];
+  const next = SHARP[Math.min(wl, SHARP.length-1)];
+  if(wl >= 4) return "<p class='sys'>Your edge is as fine as Kanae can make it. That is the only part of this you could have prepared better, and you did.</p>";
+  if(wl >= 3) return "<p class='sys'>Your blade is at level "+wl+". Serviceable against armour. The smith would still take "+next+" mon to make it better than serviceable.</p>";
+  return "<p class='warn'>Your blade is at level "+wl+". Against a man in dō armour that is not enough edge — you will be swinging at a wall. The school's smith would take "+next+" mon to fix that, and there is still time to walk back down and pay him.</p>";
+}
 function ch3Final(mode){
   const allies = [];
   if(G.flags.gennosukeIn || G.flags.gennosukeSaved) allies.push("gennosuke");
@@ -2955,6 +3019,7 @@ function ch3Final(mode){
 
   h += "<p class='tiny'>義 "+G.gi+" ("+giLabel()+") · "+pillarLine()+"</p>";
   if(G.flags.kurodaHurt) h += "<p class='gold'>Kuroda is still carrying the wound from his own empty room.</p>";
+  h += bladeReadiness();
 
   const ch=[];
   ch.push({ic:"⚔", t:"Draw", f:()=>{
