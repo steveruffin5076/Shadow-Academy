@@ -288,6 +288,9 @@ const ENEMIES = {
   ninja_2:     {name:"Iga Deserter", desc:"He was Iga. Now he sells what he knows, one daimyo at a time.", hp:62, atk:16, def:5, agi:9, xp:62, mon:34, dodgy:true},
   samurai_mid: {name:"Daimyō's Sword Retainer", desc:"A clean-bladed man in a household crest, doing his lord's ugly work.", hp:88, atk:21, def:8, agi:6, xp:80, mon:48},
   guard_elite:{name:"Gate Guardian", desc:"Full dō armour. He has never lost on this threshold.", hp:110, atk:23, def:11, agi:4, xp:92, mon:55},
+  /* Reads your commitment. Every third turn he turns the heavy cut aside and answers
+     it — the one enemy in the game that punishes spamming your best skill. */
+  guard_elite_braced:{name:"Braced Spearman", desc:"Boarded dō and a spear held low. He was trained by someone who had met men like you.", hp:104, atk:21, def:12, agi:4, xp:96, mon:58, special:"brace"},
   boss_corrupt:{name:"Magistrate Hōjō", desc:"A fat man with a thin blade and a great many men.", hp:100, atk:15, def:9, agi:5, xp:140, mon:120, boss:true, special:"summon"},
   boss_iga:{name:"The Iga Deserter, Gennosuke", desc:"He taught half the school its tricks. Now he's come to take them back.", hp:140, atk:18, def:11, agi:12, xp:200, mon:150, boss:true, special:"vanish"},
   boss_betrayer:{name:"Instructor Takeda", desc:"The sword master of the school. Your teacher. His blade is already out.", hp:180, atk:20, def:14, agi:10, xp:300, mon:0, boss:true, special:"iaido"},
@@ -552,7 +555,11 @@ function checkRankUp(){
 /* A small standing cost. Without upkeep, time was free and road work that
    paid out was a money printer; with it, loitering has a price. */
 function upkeep(dayCount){
-  const owed = Math.max(0, dayCount||1);
+  /* 1 mon/day was a rounding error. The province gets more expensive to move
+     through as Kuroda tightens: 1 in Chapter I, 2 in II, 3 in III. Friction that
+     actually competes with the shops. */
+  const rate = (G.act>=3 ? 3 : (G.act>=2 ? 2 : 1));
+  const owed = Math.max(0, dayCount||1) * rate;
   if(typeof G.mon === "number" && G.mon > 0){
     G.mon = Math.max(0, G.mon - owed);
   }
@@ -711,6 +718,7 @@ function consumeKunai(){
 }
 
 function playerAttack(){
+  G.lastActionHeavy = false;
   let ammoNote = "";
   if(G.weapon==="kunai"){
     if(G.kunai<=0){ ammoNote = "<p class='warn'>You are out of shuriken — the last one was already thrown and not found. You are fighting with bare iron and instinct.</p>"; }
@@ -826,6 +834,17 @@ function enemyTurn(){
   if(C.blind>0) C.blind--;
   if(C.guard) C.guard=false;
   if(C.vanish>0) C.vanish--;
+  /* BRACE: he sets against whatever you committed to. If your last action was a
+     heavy skill he turns it into a counter; if you used the plain cut or changed
+     weapon he has nothing to read. */
+  if(C.special==="brace" && C.turn%3===0 && G.lastActionHeavy){
+    const rip = armourCurve(C.atk*1.4, playerDef()*1.4);
+    G.hp -= rip;
+    desc += dodged
+      ? " <span class='warn'>You slip the point — but he had already read your wind-up, and the butt of the spear takes you in the ribs for "+rip+".</span>"
+      : " <span class='warn'>He reads the wind-up, turns the cut aside, and drives the spear butt into your ribs for "+rip+".</span>";
+  }
+  G.lastActionHeavy = false;
   G.st = Math.min(stMax(), G.st + Math.max(2, Math.round(stMax()*0.05)) + (G.skills.includes("focus_mind")?3:0)); /* Quiet Mind is on top of base recovery */
   if(C.heavy>0) C.heavy--;
   return "<p>"+desc+"</p>";
@@ -854,6 +873,8 @@ function victory(msg, cause){
 function useSkill(k){
   const sk = SKILLS[k];
   if(!sk || sk.kind!=="active") return;
+  /* recorded so an enemy that reads commitment (guard_elite_braced) can punish it */
+  G.lastActionHeavy = !!(sk.mult && sk.mult >= 1.5) || k==="severing" || k==="thousand";
   const cost = skillCost(k);
   if(G.st < cost) return;
   G.st -= cost;
@@ -1174,6 +1195,16 @@ function location_armory(){
     ch.push({t:nm+" · level "+(G.weaponLv[w]||1), s:WEAPONS[w].desc+(G.blade[w]&&G.blade[w].trait?" Trait: "+G.blade[w].trait:"")});
   });
   ch.push({sep:"MAINTENANCE & SUPPLIES"});
+  if(!G.flags.masterLesson){
+    ch.push({ic:"✎", t:"Ask Kanae for one lesson in the forge", cost:(G.mon<80?"80 mon":"80 mon"),
+      s:"Once only. +12 maximum health, and she stops treating you like a customer.",
+      dis:G.mon<80?"Need 80 mon":null,
+      f:()=>{ G.mon-=80; G.flags.masterLesson=true; G.hpMax+=12; G.hp=Math.min(hpMax(),G.hp+12);
+        addLedger("Paid Kanae for a lesson in the forge.");
+        finishTrain("Two hours at the bellows with a woman who does not compliment work. Your hands blister and then stop blistering. +12 maximum health, and she calls you by your name afterwards."); }});
+  } else {
+    ch.push({t:"✓ Kanae's lesson taken", s:"+12 maximum health. She will not teach it twice.", dis:"Already taken"});
+  }
   (function(){
     const SHARP = [0,6,10,15,21,28,36,46];   // cost of the next level
     const lvlNow = Math.min(G.weaponLv.katana, G.weaponLv.wakizashi);
@@ -1525,7 +1556,7 @@ function location_contracts(){
   }});
   ch.push({ic:"◈", t:"Clear a bandit nest", cost:"costs 10 mon", s:"Find a camp and break it. Harder than a patrol, and it still pays nothing but experience.", f:()=>{
     seasonTick(1); G.mon=Math.max(0,G.mon-10);
-    startCombat("ashigaru_2", {onWin:()=>{ G.contracts++; contractXP(55); return hub("<p>Six men in a lean-to, a stolen cart, and a dog that is happier to see you than they are.</p>"); }});
+    startCombat("guard_elite_braced", {onWin:()=>{ G.contracts++; contractXP(55); return hub("<p>Six men in a lean-to, a stolen cart, and a dog that is happier to see you than they are. The one in the boarded dō was the only one who knew how to stand still.</p>"); }});
   }});
   ch.push({ic:"↩", t:"Back to the school", f:()=>hub()});
   show(h,ch);
@@ -2433,17 +2464,22 @@ const SIDE = [
   {id:"flood", ch:2, name:"Dyke at Hirosato", where:"Hirosato",
    text:"Autumn floods are coming and the dyke is rotten. The village can mend it by working every night; Kuroda's men will sell them the timber at eight times its price.",
    opts:[
-     {t:"Help them mend it", gi:12, pill:["loyalty",3], f:()=>{
-       gi(12); pillar("loyalty",3); G.hp=Math.min(hpMax(),G.hp+10);
+     {t:"Help them mend it", gi:12, cost:"3 days", pill:["loyalty",3], f:()=>{
+       gi(12); pillar("loyalty",3); G.hp=Math.min(hpMax(),G.hp+10); G.done["side_flood"]=true;
        seasonTick(3);
        show("<p>Three nights up to your waist in clay and rotten straw. An old man teaches you a knot for tying faggots of brushwood. In the morning the water is where it should be — outside the village.</p><p class='gold'>They will tell the story of the dyke for a generation.</p><p class='sys'>義 +12 · names spread</p>",
          [{ic:"↩",t:"Back",f:()=>mainlandHub()}]); }},
-     {t:"Take the timber by force", gi:-14, pill:["fear",3], f:()=>{
-       gi(-14); pillar("fear",3); G.mon+=70;
+     {t:"Take the timber by force", gi:-14, cost:"+70 mon", pill:["fear",3], f:()=>{
+       gi(-14); pillar("fear",3); G.mon+=70; G.done["side_flood"]=true;
        show("<p>The timber yard is guarded by two boys. You do not have to kill them; the fact that they think you might is enough. The dyke holds. Nobody thanks you for it.</p><p class='warn'>+70 mon · 義 −14</p>",
          [{ic:"↩",t:"Back",f:()=>mainlandHub()}]); }},
-     {t:"Pay for the timber with your own coin", gi:16, f:()=>{
-       if(G.mon<70) return show("<p>It costs seventy mon and you have "+G.mon+".</p>",[{ic:"↩",t:"Back",f:()=>mainlandHub()}]);
+     {t:"Pay for the timber with your own coin", gi:16, cost:"70 mon", dis:null, f:()=>{
+       if(G.mon<70) return show("<p>Seventy mon. You have "+G.mon+".</p><p class='quiet'>You could take the timber by force, and the dyke would still hold. That is the whole of the choice, and it is not a moral one — it is whether you can afford to be decent.</p>",
+         [{ic:"◑",t:"Take it by force instead",f:()=>{ gi(-14); pillar("fear",3); G.mon+=70; G.done["side_flood"]=true;
+            show("<p>The timber yard is guarded by two boys. You do not have to kill them; the fact that they think you might is enough. The dyke holds. Nobody thanks you for it.</p><p class='warn'>+70 mon · 義 −14</p>",[{ic:"↩",t:"Back",f:()=>mainlandHub()}]); }},
+          {ic:"◈",t:"Help them mend it by hand instead",f:()=>{ gi(12); pillar("loyalty",3); G.hp=Math.min(hpMax(),G.hp+10); seasonTick(3); G.done["side_flood"]=true;
+            show("<p>Three nights up to your waist in clay and rotten straw. In the morning the water is where it should be — outside the village.</p><p class='gold'>義 +12</p>",[{ic:"↩",t:"Back",f:()=>mainlandHub()}]); }},
+          {ic:"↩",t:"Walk away and leave the dyke rotten",f:()=>mainlandHub()}]);
        gi(16); G.mon-=70; pillar("loyalty",2);
        show("<p>You buy the timber at the market rate and never tell them how. The dyke is repaired with new wood and they build a small shrine to a nameless benefactor, which is very awkward to walk past.</p><p class='sys'>−70 mon · 義 +16</p>",
          [{ic:"↩",t:"Back",f:()=>mainlandHub()}]); }}
@@ -2494,9 +2530,18 @@ const SIDE = [
 ];
 
 function sideMission(m){
+  /* Paying with your own coin is the only place in the game where decency has a
+     price in mon. It has to be visible on the button and disabled when you cannot
+     afford it, or the whole point — that you might have to choose to be hard —
+     never reaches the player. */
   show("<p class='narr-head'>"+(G.chapter===2?"CHAPTER II":"CHAPTER III")+" · <b>"+escapeHtml(m.where)+"</b></p><p>"+escapeHtml(m.text)+"</p>",
-    m.opts.map(o=>({ic:"◈", t:o.t, s:o.gi>0?("義 +"+o.gi):(o.gi<0?("悪 "+Math.abs(o.gi)):"—"), f:o.f}))
-      .concat([{ic:"↩",t:"Leave it",f:()=>mainlandHub()}]));
+    m.opts.map(o=>{
+      const needs = o.cost && /^\d+ mon$/.test(o.cost) ? parseInt(o.cost,10) : 0;
+      const label = (o.gi>0?("義 +"+o.gi):(o.gi<0?("悪 "+Math.abs(o.gi)):"—")) + (o.cost?(" · "+o.cost):"");
+      return {ic:"◈", t:o.t, s:label,
+        dis: needs && G.mon<needs ? "You do not have "+needs+" mon" : null,
+        f:o.f};
+    }).concat([{ic:"↩",t:"Leave it",f:()=>mainlandHub()}]));
 }
 
 /* ---------------- MAINLAND HUB ---------------- */
@@ -2740,7 +2785,7 @@ function ch3Gate(){
       show("<p>You say you have come about an old man being held for debt, which is true in the sense that matters. The guard's cousin is also being held for debt. It takes an hour and you hear more about the cousin than you wanted.</p><p class='sys'>You are inside. Nobody suspects you yet.</p>",
         [{ic:"↩",t:"Back",f:()=>ch3Main()}]);}},
      {ic:"◐",t:"Kill the gate guard",s:"悪 −10",f:()=>{
-      startCombat("guard_elite",{onWin:()=>{gi(-10);pillar("fear",2);G.flags.alarm=true;
+      startCombat("guard_elite_braced",{onWin:()=>{gi(-10);pillar("fear",2);G.flags.alarm=true;
         show("<p>Nobody sees it happen. Somebody sees the body. The gate is doubled by nightfall, and the whole castle is talking about a man who was already inside.</p><p class='warn'>義 −10 · the alarm is up</p>",
           [{ic:"↩",t:"Back",f:()=>ch3Main()}]); }}); }}].filter(Boolean));
 }

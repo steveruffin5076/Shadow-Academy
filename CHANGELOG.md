@@ -1,3 +1,41 @@
+# SHADOW ACADEMY — The coin now buys decisions
+
+Applied 13 Dec 2026. Four changes, all aimed at one problem: income across a full run is ~370 mon, mandatory spend was ~90, so the player finished with a surplus and nothing to want. Every shop was furniture.
+
+## 1. Decency now has a price, and you might not be able to afford it
+
+`Dyke at Hirosato` already had a "pay for the timber with your own coin" road — and it was broken three ways: the 70-mon cost never appeared on the button, it was never disabled when you couldn't afford it, and clicking it with 0 mon printed *"It costs seventy mon and you have 0"* and dead-ended.
+
+Fixed, and it now carries the thesis:
+
+> **Pay for the timber with your own coin** · 義 +16 · **70 mon** — greyed out at "You do not have 70 mon"
+
+Clicking it without the coin now offers the real choice instead of a dead end:
+
+> *"Seventy mon. You have 40. You could take the timber by force, and the dyke would still hold. That is the whole of the choice, and it is not a moral one — it is whether you can afford to be decent."*
+
+Three live options from there: take it by force (−14 義, +70 mon), mend it by hand (+12 義, 3 days), or walk away and leave the dyke rotten.
+
+`sideMission()` now renders costs on every option and gates on them, so any future mission can carry a price the same way.
+
+Also fixed: opening the Dyke and leaving via *Leave it* let you re-open it forever with the reward intact — the same bug family as the Ladder soft-lock. All three resolution paths now mark the job done.
+
+## 2. Upkeep scales with the chapter
+
+`1 mon/day` was a rounding error. It is now **1 / 2 / 3** across Chapters I / II / III, framed as the province getting harder to move through. Verified: 3 days costs 3 / 6 / 9 mon.
+
+## 3. A sink that competes with the anvil
+
+**Kanae's lesson — 80 mon, once:** *"+12 maximum health, and she stops treating you like a customer."* Sits in the Armory next to sharpening, so the player meets their first genuine "I cannot afford both" moment. Verified: hpMax 92 → 104, 500 → 420 mon, and the row becomes `✓ Kanae's lesson taken` on re-entry.
+
+## 4. One enemy that punishes the one correct answer
+
+New `guard_elite_braced` — **Braced Spearman**, 104 hp / atk 21 / def 12. Every third turn, if your last action was a heavy skill, he reads the wind-up and counters for ~17. Plain attacks, weapon switches and cheap skills give him nothing to read.
+
+It's the only enemy in the game that makes spamming your best skill a mistake. Placed on the repeatable bandit nest and on the optional Chapter III gate kill, so it teaches the mechanic somewhere survivable.
+
+---
+
 # SHADOW ACADEMY — The ending now tells you what it needs
 
 Applied 13 Dec 2026. No balance numbers changed.
