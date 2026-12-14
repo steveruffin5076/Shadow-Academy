@@ -1,3 +1,32 @@
+# SHADOW ACADEMY — The scene hands you one weapon; the fight offers one weapon
+
+Applied 14 Dec 2026. Follow-up to the artwork build, in the same single-file package.
+
+## The bug
+
+The prologue has Shōan take a wooden practice sword from behind the gate, hand it to you, and take another for himself. Four lines later the fight was offering `Switch to Wakizashi · Switch to Yumi · Switch to Shuriken` and hitting with a katana — you were handed a length of oak and fought with a sword you did not own yet.
+
+Two separate faults:
+
+1. **The stance list** read every weapon in `G.owned` rather than what the scene gave you.
+2. **The practice sword had the katana's numbers**, so the lesson also read `~15 damage · 12% crit` while the text said wooden.
+
+## The fix
+
+- `startCombat()` now carries an `only` option. Practice fights pass `only:"bokken"`, and the stance list renders `[C.only]` instead of the full rack. Guard, items, and flee are untouched — you are not locked out of options, you are locked into the weapon in your hands.
+- `WEAPONS.bokken` is registered on demand: *Wooden Sword · 木刀 · dmg 13 · 8% crit*, with the line "A length of oak with a leather grip. It has never cut anything."
+- `startCombat()` also accepts a `stats` override. A set-piece is not the enemy whose body it borrows.
+
+## The second bug the fix exposed
+
+With honest wooden numbers and a beginner's attack, borrowing the roadside ronin's stat line (`hp 56 · atk 15`) made the scripted lesson a **coin flip — 0 wins in 10 measured runs**. The old numbers only worked because the practice sword was secretly a katana.
+
+The practice fight now declares its own set-piece stats: `hp 40 · atk 8 · def 1 · xp 36 · mon 0`.
+
+Measured over 12 fresh runs: **12/12 won in 3–4 exchanges, health 84 → 77.** Three rounds of contact, a level-up, and Shōan's "that is the first time in four years" land where they should. Losing is still a real outcome (and still written for — *"You stayed down for exactly as long as it took to breathe"*), it is just no longer the default.
+
+Kit is restored on both outcomes: you leave the lesson with the katana and all four weapons, and the next fight offers four stances.
+
 # SHADOW ACADEMY — Artwork: favicon, chapter marks, icon vocabulary
 
 Applied 13 Dec 2026. Still zero external assets — every addition is inline SVG or Unicode, so the game remains one downloadable file with no network requests.

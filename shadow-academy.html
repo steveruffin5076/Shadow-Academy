@@ -590,6 +590,11 @@ function startCombat(key, opts){
   ensureItems();
   const base = ENEMIES[key];
   if(!base){ console.warn("no enemy",key); return; }
+  /* A set-piece is not the enemy it borrows its body from. The prologue hands a
+     beginner a length of oak and an old man who is not trying to hurt him; the
+     same name, health and damage as a roadside ronin made that lesson a coin
+     flip. `stats` overrides those lines without touching the base entry. */
+  if(opts.stats) Object.assign(base, opts.stats);
   const scale = opts.scale||1;
   C = {
     key, name: opts.name || (base.boss ? base.name : base.name),
@@ -598,6 +603,9 @@ function startCombat(key, opts){
     xp: base.xp, mon: base.mon, boss: !!base.boss, special: base.special,
     dodgy: !!base.dodgy, ranged: !!base.ranged,
     onWin: opts.onWin, onLose: opts.onLose, canFlee: opts.canFlee!==false, mercy: !!opts.mercy,
+    /* A scene that hands you one weapon must not also let you pull a bow out of
+       your sleeve. Practice fights carry `only`, and the stance list obeys it. */
+    only: opts.only || null,
     turn:1, log:[], wound:0, poison:0, blind:0, heavy:0,
     focus:0, vanish:0, steady:0, guard:false, resolveUsed:false,
     opening: opts.noOpening?false:true, eAction:"", phase:0, dead:false,
@@ -687,7 +695,7 @@ function renderCombat(extraHtml){
   }
 
   ch.push({sep:"STANCE"});
-  const ws = ["katana","wakizashi","yumi","kunai"].filter(w=>G.owned[w]);
+  const ws = (C && C.only && WEAPONS[C.only] ? [C.only] : ["katana","wakizashi","yumi","kunai"].filter(w=>G.owned[w]));
   ws.forEach(w=>{
     ch.push({ic:"◈", t:"Switch to "+WEAPONS[w].name+(G.weapon===w?" (held)":""),
       s:WEAPONS[w].desc + (w==="yumi"?" Arrows: "+G.arrows+".":"") + (w==="kunai"?" Shuriken: "+G.kunai+".":""),
@@ -2264,9 +2272,21 @@ function startShard(kind, hon){
     [{ic:"⚔", t:"Take the wooden sword", f:()=>{
       // give starting kit
       G.hp = hpMax(); G.st = stMax();
-      startCombat("ronin_thug",{name:"Shōan (practice)", canFlee:false, noOpening:true, onWin:()=>{
-        oathScene("stood");
-      }, onLose:()=>{ oathScene("fell"); }});
+      /* You are holding a wooden practice sword you were handed four lines ago.
+         It is not a weapon in WEAPONS, so the fight runs on the katana's numbers
+         with the wooden sword's name — and the stance list is one entry long. */
+      if(!WEAPONS.bokken){
+        WEAPONS.bokken = {name:"Wooden Sword", kanji:"木刀", dmg:13, crit:0.08, ignore:0, cost:0,
+          desc:"A length of oak with a leather grip. It has never cut anything."};
+      }
+      const prevWeapon = G.weapon, prevOwned = Object.assign({}, G.owned);
+      G.weapon = "bokken";
+      /* hand the school's weapons back as soon as the lesson is over, on either outcome */
+      const restoreKit = ()=>{ G.weapon = prevWeapon; G.owned = prevOwned; };
+      startCombat("ronin_thug",{name:"Shōan (practice)", canFlee:false, noOpening:true, only:"bokken",
+        stats:{hp:40, atk:8, def:1, xp:36, mon:0}, onWin:()=>{
+        restoreKit(); oathScene("stood");
+      }, onLose:()=>{ restoreKit(); oathScene("fell"); }});
     }}]);
 }
 
