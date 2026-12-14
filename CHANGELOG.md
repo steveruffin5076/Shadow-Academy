@@ -1,3 +1,48 @@
+# SHADOW ACADEMY — Artwork: favicon, chapter marks, icon vocabulary
+
+Applied 13 Dec 2026. Still zero external assets — every addition is inline SVG or Unicode, so the game remains one downloadable file with no network requests.
+
+## 1. Favicon
+
+The tab showed a blank page icon. Now a data-URI SVG: a pale moon over two water lines, on the game's own `#0c0b09` background. ~400 bytes, no request, works from `file://`.
+
+## 2. Chapter marks
+
+Four hand-drawn inline SVGs at `viewBox 0 0 320 64`, in the same style as the existing title illustration:
+
+| Mark | Where | What it draws |
+|---|---|---|
+| `island` | End of Chapter I | shoreline, a lone pine, a small figure with a spear, low moon |
+| `road` | Chapter II / End of Chapter II | a road with milestones curving to a torii gate |
+| `fortress` | Chapter III | three tiers stepping up, with a gold lamp at the top |
+| `moon` | reserved | moon over two water lines |
+
+They render at 100% width capped to 320px, so at a 320px viewport they shrink to 278px and cause no overflow.
+
+## 3. Icon vocabulary
+
+`◈` was doing 132 different jobs — shop, talk, travel, mission, recap — which is the visual equivalent of a shrug. The hub now sorts by eye:
+
+| Glyph | Means | Was |
+|---|---|---|
+| `⬆` | The Ladder | `◈` |
+| `◇` | Curriculum | `◈` |
+| `⚒` | Armory, Market | `◈` |
+| `✚` | Infirmary | `◈` |
+| `◉` | Where You Stand (information) | `◈` |
+| `❖` | The Ledger (records) | `◈` |
+| `⚔` | Contracts and mainland trouble | `◈` |
+| `◈` | now means *a person you can talk to*, and nothing else | — |
+
+Ten distinct leading glyphs on the hub, all measured as single glyphs in the fallback serif (no tofu boxes).
+
+## Verified
+Favicon link present · all four marks render, 320px wide desktop / 278px at a 320px viewport, zero overflow · 11 screens clean of `undefined`/`NaN`/overflow · `regress.py`, `regress2.py` green · 0 JS errors.
+
+File grew 264,145 → 265,7xx bytes — about 1.6 KB for everything.
+
+---
+
 # SHADOW ACADEMY — The coin now buys decisions
 
 Applied 13 Dec 2026. Four changes, all aimed at one problem: income across a full run is ~370 mon, mandatory spend was ~90, so the player finished with a surplus and nothing to want. Every shop was furniture.

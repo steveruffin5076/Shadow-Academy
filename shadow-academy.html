@@ -8,6 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>SHADOW ACADEMY — Kage no Gakuen</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%230c0b09'/%3E%3Ccircle cx='32' cy='26' r='14' fill='%23c9a227' opacity='.18'/%3E%3Ccircle cx='32' cy='26' r='9' fill='%23e8e1d4' opacity='.9'/%3E%3Cpath d='M8 46 Q20 40 32 45 T56 44' stroke='%235f8a72' stroke-width='2' fill='none' opacity='.8'/%3E%3Cpath d='M8 53 Q22 48 36 52 T56 51' stroke='%233a332b' stroke-width='2' fill='none'/%3E%3C/svg%3E">
 <style>
   :root{
     --ink:#0c0b09;
@@ -984,10 +985,10 @@ function hub(html){
   show(body, [
     {sep:"THE SCHOOL"},
     {ic:"◈", t:"Training Yard", s:"Spar, drill, and raise your attributes.", f:()=>location_training()},
-    {ic:"◈", t:"The Ladder", s:"Challenge senior students. Beat them, take their technique.", f:()=>location_ladder()},
-    {ic:"◈", t:"Curriculum", s:"Spend skill points. Choose and change your path.", f:()=>location_skills()},
-    {ic:"◈", t:"Armory", s:"Weapons, arrows, shuriken, sharpening, and names for your blades.", f:()=>location_armory()},
-    {ic:"◈", t:"Infirmary", s:"Treat your wounds. Chiyo the medic has seen worse.", f:()=>location_infirmary()},
+    {ic:"⬆", t:"The Ladder", s:"Challenge senior students. Beat them, take their technique.", f:()=>location_ladder()},
+    {ic:"◇", t:"Curriculum", s:"Spend skill points. Choose and change your path.", f:()=>location_skills()},
+    {ic:"⚒", t:"Armory", s:"Weapons, arrows, shuriken, sharpening, and names for your blades.", f:()=>location_armory()},
+    {ic:"✚", t:"Infirmary", s:"Treat your wounds. Chiyo the medic has seen worse.", f:()=>location_infirmary()},
     {sep:"THE PEOPLE"},
     {ic:"◈", t:"Master Shōan", s:"The headmaster. Contracts, rank, and the school's troubles.", f:()=>talk_shoan()},
     {ic:"◈", t:"Saburō, your rival", s:"Arrived the same day you did. Still cannot leave it alone.", f:()=>talk_saburo()},
@@ -995,8 +996,8 @@ function hub(html){
     {ic:"◈", t:"Kanae, the armorer", s:"Names blades. Does not name her own.", f:()=>talk_kanae()},
     {ic:"◈", t:"Ryōsuke, the drunk swordsman", s:"Could have been someone. Knows the duelist's tricks anyway.", f:()=>talk_ryosuke()},
     {ic:"◈", t:"Chiyo, the medic", s:"Would rather mend people than wound them. Rare, here.", f:()=>talk_chiyo()},
-    {ic:"◈", t:"Where You Stand", s:"A recap of what you have actually done, and what it has made of you.", f:()=>recapFull()},
-    {ic:"◈", t:"The Ledger", s:"Everything the school has written down about you.", f:()=>location_ledger()},
+    {ic:"◉", t:"Where You Stand", s:"A recap of what you have actually done, and what it has made of you.", f:()=>recapFull()},
+    {ic:"❖", t:"The Ledger", s:"Everything the school has written down about you.", f:()=>location_ledger()},
     {sep:"THE WORK — ✦ marks the school's own work. One of those ends the chapter."},
     {ic:"⛵", t:"The Docks — take a contract", s:"Sail to the mainland and do the school's work.", f:()=>location_contracts()},
     {ic:"⛵", t:"Sail to the mainland town", s:G.chapter1Done?"Chapter II: side work, the market, and the province.":"Finish your contracts before you leave the island.", dis:G.chapter1Done?null:"Chapter I is not finished", f:()=>G.chapter2Done?mainlandHub():act2Intro()},
@@ -1532,7 +1533,7 @@ function location_contracts(){
   if(small.length) ch.push({sep:"OPEN WORK"});
   small.forEach(c=>{
     const locked = G.level < c.lv;
-    ch.push({ic:"◈", t:c.name, cost:(c.pay?"pays "+c.pay+" mon":"no pay"),
+    ch.push({ic:"⚔", t:c.name, cost:(c.pay?"pays "+c.pay+" mon":"no pay"),
       s:c.desc+(locked?" [Requires level "+c.lv+"]":""), dis: locked?("Requires level "+c.lv):null,
       f:()=>contractBrief(c)});
   });
@@ -1541,7 +1542,7 @@ function location_contracts(){
     story.forEach(c=>{
       const locked = G.level < c.lv;
       const gated = c.chapterEnd && !preDone;
-      ch.push({ic:c.chapterEnd?"✦":"◈", t:c.name, cost:(c.pay?"pays "+c.pay+" mon":"no pay"),
+      ch.push({ic:c.chapterEnd?"✦":"⚔", t:c.name, cost:(c.pay?"pays "+c.pay+" mon":"no pay"),
         s: gated ? "Shōan will not put this in your hands until the small work is finished."
                   : c.desc+(locked?" [Requires level "+c.lv+"]":""),
         dis: gated ? "Finish the open work first" : (locked?("Requires level "+c.lv):null),
@@ -1966,7 +1967,7 @@ function gennosukeRun(mode){
 /* ---- CHAPTER III INTRO ---- */
 function act3Intro(){
   G.act=3; G.flags.act3seen=true; G.chapter=3; unlockChapter(3); save();
-  show("<p class='narr-head'>CHAPTER III · <b>The Betrayal</b></p>"+
+  show(mark("fortress")+"<p class='narr-head'>CHAPTER III · <b>The Betrayal</b></p>"+
     "<p>Two days after you come back, Instructor Takeda's room is empty.</p>"+
     "<p class='quiet'>Not looted. Emptied. His swords are gone from the rack, his student plaques are gone from the wall, and someone has chiselled his name off the board in the drill hall with a patience that suggests they had all night.</p>"+
     "<p>On the mat in the middle of the room there is a single sheet of paper, and on it, in his careful instructor's hand: <i>Twenty koku a month, for a year. It is not enough. It was never about the money.</i></p>"+
@@ -2557,7 +2558,7 @@ function mainlandHub(html){
   const ch = [];
   if(avail.length){
     ch.push({sep:"TROUBLE ON MAINLAND"});
-    avail.forEach(m=>ch.push({ic:"◈", t:m.name, s:m.where+" — "+m.text.slice(0,80)+"…", f:()=>{
+    avail.forEach(m=>ch.push({ic:"⚔", t:m.name, s:m.where+" — "+m.text.slice(0,80)+"…", f:()=>{
       G.done["side_"+m.id]=true; sideMission(m);
     }}));
   }
@@ -2576,7 +2577,7 @@ function mainlandHub(html){
     mains.slice().sort((a,b)=>(a.chapterEnd?1:0)-(b.chapterEnd?1:0)).forEach(c=>{
       const locked = G.level < c.lv;
       const gated = c.chapterEnd && !preDone2;
-      ch.push({ic:c.chapterEnd?"✦":"◈", t:c.name, cost:(c.pay?"pays "+c.pay+" mon":"no pay"),
+      ch.push({ic:c.chapterEnd?"✦":"⚔", t:c.name, cost:(c.pay?"pays "+c.pay+" mon":"no pay"),
         s: gated ? "Shōan will not hand you this until the smaller work is done. What you learn on the other two roads comes with you."
                   : c.desc+(locked?" [Requires level "+c.lv+"]":""),
         dis: gated ? "Finish the open work first" : (locked?("Requires level "+c.lv):null),
@@ -2585,12 +2586,12 @@ function mainlandHub(html){
   }
   ch.push({sep:"ROADS — a day each. Neither pays; both are how the province happens to you."});
   ch.push({ic:"◈", t:"Walk the road", s:"Something happens on the mainland road. It usually does.", f:()=>roadEvent()});
-  ch.push({ic:"◈", t:"Market", s:"Arrows, shuriken, decoctions, bandages.", f:()=>market()});
+  ch.push({ic:"⚒", t:"Market", s:"Arrows, shuriken, decoctions, bandages.", f:()=>market()});
   ch.push({ic:"◈", t:"Sleep in a barn", cost:"3 mon", s:"Recover. Loiter too long and Kuroda's men get closer.", dis:G.mon<3?"Need 3 mon":null, f:()=>{
     G.mon-=3; seasonTick(1); G.hp=Math.min(hpMax(),G.hp+Math.round(hpMax()*0.6)); G.st=stMax();
     mainlandHub("<p>Hay, and a barn cat with opinions. You sleep better than the beds in the barracks.</p>"); }});
   ch.push({sep:"ELSEWHERE"});
-  ch.push({ic:"◈", t:"Where You Stand", s:"Recap of what you have done and what it has cost.", f:()=>recapFull()});
+  ch.push({ic:"◉", t:"Where You Stand", s:"Recap of what you have done and what it has cost.", f:()=>recapFull()});
   ch.push({ic:"⛵", t:"Sail back to Kage-jima", f:()=>{ seasonTick(1); hub(); }});
   show(body, ch);
 }
@@ -2660,7 +2661,7 @@ function endChapter1(){
   G.bread.iso = G.flags.isoShadow ? "without a single death" : "in the open, in daylight";
   G.bread.camp = G.bladeRuns>G.shadowRuns ? "blade" : "shadow";
   save();
-  show("<p class='narr-head'>END OF CHAPTER I · <b>The Shadow School</b></p>"+
+  show(mark("island")+"<p class='narr-head'>END OF CHAPTER I · <b>The Shadow School</b></p>"+
     "<p>Shōan folds the report and puts it in his sleeve, which is what he does instead of saying something is good.</p>"+
     "<p class='quiet'>\"The school is changed by you,\" he says. \"I do not mean that kindly. A school is what its students do. You have done things this season.\"</p>"+
     "<p>Then: \"We are moving off the island. Not the school — you. The province is in the hands of a man who will not stop at villages, and he has begun to understand that there are people who oppose him and that they are not soldiers.\"</p>"+
@@ -2688,7 +2689,7 @@ function endChapter2(){
   else if(G.flags.gennosukeTaught) G.bread.gennosuke = "teaching";
   else if(G.deadGennosuke) G.bread.gennosuke = "dead";
   save();
-  show("<p class='narr-head'>END OF CHAPTER II · <b>The Province</b></p>"+
+  show(mark("road")+"<p class='narr-head'>END OF CHAPTER II · <b>The Province</b></p>"+
     "<p>The gate opens at the fourth hour and the column comes through it like a bad rumour.</p>"+
     "<p class='quiet'>Kuroda Noriyuki does not ride. He walks, at the head, past your hiding place, close enough that you can see the repair in the shoulder of his dō and the ink on his fingers.</p>"+
     "<p>Behind him: sixty men. Behind them: a wagon full of records. And in front, walking because he is in chains, <b>Shōan</b>.</p>"+
@@ -2710,7 +2711,7 @@ function endChapter2(){
 
 function act2Intro(){
   G.chapter = 2; G.act = 2; unlockChapter(2); save();
-  show("<p class='narr-head'>CHAPTER II · <b>The Province</b></p>"+
+  show(mark("road")+"<p class='narr-head'>CHAPTER II · <b>The Province</b></p>"+
     "<p class='quiet'>The mainland. You have been here before as a shadow, in and out, gone by morning. Now you are here as somebody: a name on a piece of paper in a magistrate's office, with a description under it that is nearly accurate.</p>"+
     "<p>Kuromachi is loud, wet, and smells of fish and cooking fires and the particular sour smell of a town with too many men and not enough work. Somewhere up the coast, in a castle with a repaired gate, a man is listing the things he must destroy before spring.</p>"+
     "<p class='gold'>You are one of them now.</p>"+
@@ -2753,7 +2754,7 @@ function ch3Main(){
   if(hasSaburo) ch.push({ic:"◈", t:"Saburō at the inn", s:"He came anyway. He is furious about it.", f:()=>ch3Saburo()});
   if(G.flags.gennosukeSaved || G.flags.gennosukeTaught) ch.push({ic:"◈", t:"Gennosuke's name", s:"The old Iga man knows this castle's habits.", f:()=>ch3Gennosuke()});
   ch.push({sep:"ELSEWHERE"});
-  ch.push({ic:"◈", t:"Where You Stand", s:"Recap of what you have done and what it has cost.", f:()=>recapFull()});
+  ch.push({ic:"◉", t:"Where You Stand", s:"Recap of what you have done and what it has cost.", f:()=>recapFull()});
   ch.push({sep:"THE NIGHT BEFORE"});
   if(ch3DaysLeft()<=0 && !G.flags.outOfTime){
     G.flags.outOfTime = true;
@@ -3442,6 +3443,37 @@ function beginAtChapter(n){
 /* ============================================================
    TITLE SCREEN & BOOT
    ============================================================ */
+/* ============================================================
+   MARKS — small inline SVG, no external assets, drawn at 320x64 so they
+   stay legible at 320px and cost about 400 bytes each.
+   ============================================================ */
+const MARKS = {
+  island: "<path d='M40 54 Q80 30 120 50 T200 46 T280 54' stroke='#3a332b' stroke-width='1.4' fill='none'/>"+
+          "<path d='M120 50 l0 -26 l0 26' stroke='#1a1714' stroke-width='2'/>"+
+          "<path d='M120 24 q-16 -6 -22 2 q10 2 22 -2 q16 -8 24 -1 q-12 5 -24 1' fill='#1a1714' opacity='.85'/>"+
+          "<path d='M146 54 q6 -14 14 -12 q-2 8 -6 12' stroke='#1a1714' stroke-width='1.6' fill='none'/>"+
+          "<circle cx='232' cy='22' r='11' fill='#e8e1d4' opacity='.13'/>"+
+          "<circle cx='232' cy='22' r='5' fill='#cfc6b4' opacity='.35'/>",
+  road:   "<path d='M60 58 Q120 40 160 46 T268 30' stroke='#3a332b' stroke-width='1.4' fill='none'/>"+
+          "<path d='M96 56 l4 -14 M150 47 l4 -14 M214 38 l4 -14' stroke='#2b2620' stroke-width='1.2'/>"+
+          "<path d='M232 54 l0 -30 M212 30 l0 -8 l40 0 l0 8' stroke='#1a1714' stroke-width='2' fill='none'/>"+
+          "<path d='M212 46 l40 0' stroke='#1a1714' stroke-width='1.4'/>"+
+          "<circle cx='232' cy='18' r='6' fill='#e8e1d4' opacity='.12'/>",
+  fortress:"<path d='M40 56 l0 -14 l40 0 l0 14 M120 56 l0 -26 l60 0 l0 26 M220 56 l0 -38 l60 0 l0 38' stroke='#1a1714' stroke-width='1.6' fill='none'/>"+
+          "<path d='M40 42 l-6 -6 M80 42 l6 -6 M120 30 l-6 -6 M180 30 l6 -6 M220 18 l-6 -6 M280 18 l6 -6' stroke='#1a1714' stroke-width='1.4'/>"+
+          "<path d='M0 58 Q80 54 160 57 T320 56' stroke='#2b2620' stroke-width='1.2' fill='none'/>"+
+          "<circle cx='160' cy='14' r='5' fill='#c9a227' opacity='.5'/>",
+  moon:   "<circle cx='160' cy='30' r='16' fill='#e8e1d4' opacity='.14'/>"+
+          "<circle cx='160' cy='30' r='7' fill='#e8e1d4' opacity='.55'/>"+
+          "<path d='M20 50 Q90 42 160 48 T300 44' stroke='#3a332b' stroke-width='1.2' fill='none'/>"+
+          "<path d='M20 58 Q100 52 180 57 T300 55' stroke='#221e19' stroke-width='1.2' fill='none'/>"
+};
+function mark(k){
+  const d = MARKS[k]; if(!d) return "";
+  return "<svg viewBox='0 0 320 64' width='100%' height='58' preserveAspectRatio='xMidYMid meet' "+
+    "style='display:block;max-width:320px;margin:2px auto 10px;opacity:.9' aria-hidden='true'>"+d+"</svg>";
+}
+
 function titleScreen(){
   G=null; CUR={html:"",choices:[]};
   $("hud").style.display="none";
