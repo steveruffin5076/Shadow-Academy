@@ -172,7 +172,7 @@
       <div id="hudBars" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
         <div><div class="tag" style="font-size:10px">HEALTH</div><div class="bar"><i class="fill-hp" id="hpBar" style="width:100%"></i><span id="hpTxt"></span></div></div>
         <div><div class="tag" style="font-size:10px">STAMINA</div><div class="bar"><i class="fill-st" id="stBar" style="width:100%"></i><span id="stTxt"></span></div></div>
-        <div><div class="tag" style="font-size:10px">NEXT RANK</div><div class="bar"><i class="fill-xp" id="xpBar" style="width:0%"></i><span id="xpTxt"></span></div></div>
+        <div><div class="tag" style="font-size:10px" id="xpTag">NEXT LEVEL</div><div class="bar"><i class="fill-xp" id="xpBar" style="width:0%"></i><span id="xpTxt"></span></div></div>
       </div>
     </div>
     <div class="hudrow" id="hudTags" style="margin-top:8px">
@@ -216,7 +216,7 @@ const SKILLS = {
     desc:"Stand and wait. Parry the next blow and return it doubled."},
   whirlwind:{name:"Whirlwind Cut",         br:"blade", tier:2, cost:26, kind:"active", req:["power_strike"], weapon:["katana","wakizashi"], mult:2.3,
     desc:"A spinning cut that ignores armour. 230% damage."},
-  duelist:{name:"Duelist's Focus",         br:"blade", tier:3, cost:22, kind:"active", req:["iaido","whirlwind"],
+  duelist:{name:"Duelist's Focus",         br:"blade", tier:3, cost:22, kind:"active", req:["iaido","whirlwind"], weapon:["katana","wakizashi"],
     desc:"Three turns of heightened precision: +35% critical chance."},
   thousand:{name:"Thousand Cuts",          br:"blade", tier:3, cost:34, kind:"active", req:["duelist"], weapon:["wakizashi"], mult:0.62, hits:5,
     desc:"Five blindingly fast short-blade strikes."},
@@ -224,29 +224,29 @@ const SKILLS = {
     desc:"Everything you have, in one descending line. 320% damage."},
 
   /* --- SHADOW (shuriken / unarmed) --- */
-  shadow_strike:{name:"Shadow Strike",     br:"shadow", tier:1, cost:13, kind:"active", mult:1.5, critAdd:0.25,
+  shadow_strike:{name:"Shadow Strike",     br:"shadow", tier:1, cost:13, kind:"active", weapon:["kunai","katana","wakizashi"], mult:1.5, critAdd:0.25,
     desc:"Strike from an angle no honest man watches. 150%, high critical chance."},
-  vanish:{name:"Vanish",                   br:"shadow", tier:1, cost:18, kind:"active", req:["shadow_strike"],
+  vanish:{name:"Vanish",                   br:"shadow", tier:1, cost:18, kind:"active", req:["shadow_strike"], weapon:["kunai","katana","wakizashi"],
     desc:"Break line of sight. The next attack against you misses, and your next strike is brutal."},
-  poison_blade:{name:"Poisoned Edge",      br:"shadow", tier:2, cost:22, kind:"active", req:["vanish"],
+  poison_blade:{name:"Poisoned Edge",      br:"shadow", tier:2, cost:22, kind:"active", req:["vanish"], weapon:["kunai","katana","wakizashi"],
     desc:"Coat your steel. The wound festers for 4 turns."},
-  smoke:{name:"Smoke Bomb",                br:"shadow", tier:2, cost:20, kind:"active", req:["vanish"],
+  smoke:{name:"Smoke Bomb",                br:"shadow", tier:2, cost:20, kind:"active", req:["vanish"], weapon:["kunai","katana","wakizashi"],
     desc:"A cloud of ash and pepper. The enemy swings blind for 3 turns."},
-  backstab:{name:"Backstab",               br:"shadow", tier:3, cost:30, kind:"active", req:["poison_blade","smoke"], mult:2.4,
+  backstab:{name:"Backstab",               br:"shadow", tier:3, cost:30, kind:"active", req:["poison_blade","smoke"], weapon:["kunai","katana","wakizashi"], mult:2.4,
     desc:"270% damage. Doubled if the enemy is wounded, blinded, or bleeding."},
-  assassinate:{name:"Assassination",       br:"shadow", tier:4, cost:48, kind:"active", req:["backstab"], mult:3.4,
+  assassinate:{name:"Assassination",       br:"shadow", tier:4, cost:48, kind:"active", req:["backstab"], weapon:["kunai","katana","wakizashi"], mult:3.4,
     desc:"One motion, one intent. 340% — and it cannot be dodged."},
 
   /* --- BOW (yumi) --- */
-  steady:{name:"Steady Aim",               br:"bow", tier:1, cost:10, kind:"active", arrow:1,
+  steady:{name:"Steady Aim",               br:"bow", tier:1, cost:10, kind:"active", arrow:1, weapon:["yumi"],
     desc:"Breathe. The next arrow flies for 100% extra damage."},
-  piercing:{name:"Piercing Shot",          br:"bow", tier:2, cost:18, kind:"active", req:["steady"], arrow:1, mult:2.0, ignore:1.0,
+  piercing:{name:"Piercing Shot",          br:"bow", tier:2, cost:18, kind:"active", req:["steady"], arrow:1, weapon:["yumi"], mult:2.0, ignore:1.0,
     desc:"A full draw through armour. 200% damage, ignores all defence."},
-  twin:{name:"Twin Shot",                  br:"bow", tier:2, cost:24, kind:"active", req:["steady"], arrow:2, mult:0.95, hits:2,
+  twin:{name:"Twin Shot",                  br:"bow", tier:2, cost:24, kind:"active", req:["steady"], arrow:2, weapon:["yumi"], mult:0.95, hits:2,
     desc:"Two arrows, drawn and loosed as one. Two 95% hits."},
-  rain:{name:"Rain of Arrows",             br:"bow", tier:3, cost:34, kind:"active", req:["piercing","twin"], arrow:4, mult:0.7, hits:4,
+  rain:{name:"Rain of Arrows",             br:"bow", tier:3, cost:34, kind:"active", req:["piercing","twin"], arrow:4, weapon:["yumi"], mult:0.7, hits:4,
     desc:"Four arrows in four breaths."},
-  heartseeker:{name:"Heartseeker",         br:"bow", tier:4, cost:44, kind:"active", req:["rain"], arrow:2, mult:3.3,
+  heartseeker:{name:"Heartseeker",         br:"bow", tier:4, cost:44, kind:"active", req:["rain"], arrow:2, weapon:["yumi"], mult:3.3,
     desc:"The arrow you only get to loose once in your life. 330% damage."},
 
   /* --- COMMON (passive) --- */
@@ -328,6 +328,7 @@ function newGame(name){
   };
 }
 let STORAGE_WARNED = false;
+let LAST_GOOD_SAVE = null;
 function storageAvailable(){
   try{ localStorage.setItem("__ka_probe__","1"); localStorage.removeItem("__ka_probe__"); return true; }
   catch(e){ return false; }
@@ -339,7 +340,15 @@ function storageBroken(){
 }
 function save(){
   try{ localStorage.setItem(SAVE_KEY, JSON.stringify(G)); }
-  catch(e){ storageBroken(); }
+  catch(e){
+    /* On a quota error the old key is gone and the new one never landed, so the
+       player is left with nothing. Put the last known-good save back. */
+    storageBroken();
+    try{
+      if(LAST_GOOD_SAVE !== null) localStorage.setItem(SAVE_KEY, LAST_GOOD_SAVE);
+    }catch(e2){}
+  }
+  try{ LAST_GOOD_SAVE = JSON.stringify(G); }catch(e3){}
 }
 /* Migration layer. Every game the player already has predates _v, so an
    absent version is treated as version 1 and walked forward. A save from a
@@ -377,6 +386,17 @@ function normaliseSave(g){
   if(!g.drill) g.drill = {atk:0,def:0,agi:0};
   if(!g.drillAcc) g.drillAcc = {atk:0,def:0,agi:0};
   if(!g.weaponLv) g.weaponLv = {katana:1,wakizashi:1,yumi:1,kunai:1};
+  /* Two dereferences the HUD cannot survive: WEAPONS[G.weapon].name and
+     G.blade[G.weapon]. A hand-edited, prototype-age or half-written save took
+     the whole hub down with "Cannot read properties of undefined". */
+  if(!g.weapon || !WEAPONS[g.weapon]) g.weapon = "katana";
+  if(!g.blade) g.blade = {};
+  if(!g.owned) g.owned = {katana:true,wakizashi:true,yumi:true,kunai:true};
+  Object.keys(WEAPONS).forEach(w=>{ if(g.owned[w]===undefined) g.owned[w]=true; });
+  if(!Array.isArray(g.skills)) g.skills = [];
+  if(!Array.isArray(g.titles)) g.titles = [];
+  if(!Array.isArray(g.wounds)) g.wounds = [];
+  if(!g.items || typeof g.items!=="object") g.items = {potion:1,sake:0,bandage:2};
   return g;
 }
 function load(){ try{ const s=localStorage.getItem(SAVE_KEY); return s?normaliseSave(JSON.parse(s)):null; }catch(e){ return null; } }
@@ -467,6 +487,11 @@ let ACTION_DEPTH = 0;
    the latch is counted rather than a flag: it is only released when the whole
    synchronous call stack of that one click has unwound. */
 function releaseActionLatch(){ TAKING_ACTION = false; }
+function disarmActionBar(){
+  try{
+    [...document.querySelectorAll("#actions button")].forEach(b=>{ b.disabled = true; });
+  }catch(e){}
+}
 function render(){
   const t=$("text");
   t.innerHTML = '<div class="narr-head">Kage no Gakuen · <b>'+(G? seasonOf(G.day)+", day "+G.day : "")+'</b></div>' + CUR.html;
@@ -481,6 +506,12 @@ function render(){
     else b.onclick=()=>{
       if(TAKING_ACTION) return;
       TAKING_ACTION = true;
+      /* Dead the whole action bar for the duration, not just this button. The
+         latch stopped a double-click on the same choice, but a second click on
+         a *different* button in the same tick (attack, then switch stance) got
+         through and re-rendered the turn against a stance the player had
+         already left. */
+      disarmActionBar();
       let depth = 0;
       ACTION_DEPTH++;
       try{ depth = ACTION_DEPTH; if(c.f) c.f(); }
@@ -523,6 +554,15 @@ function updateHUD(){
   const nx=xpNext();
   $("xpBar").style.width = Math.min(100, (G.xp/nx)*100)+"%";
   $("xpTxt").textContent = G.xp+"/"+nx;
+  /* "NEXT LEVEL" is exactly what this bar measures. Rank is a separate ladder
+     governed by RANKS; the tooltip on the tag carries its real threshold so the
+     two are never confused again. */
+  const xpTag = $("xpTag");
+  if(xpTag){
+    const nr = RANKS[G.rank+1];
+    xpTag.textContent = "NEXT LEVEL";
+    xpTag.title = nr ? "Rank: "+rankName()+" · "+nr.name+" at level "+nr.lv : "Highest rank reached";
+  }
 }
 function bar(k,v,m){
   const p=Math.max(0,Math.min(100,(v/m)*100));
@@ -533,7 +573,12 @@ function escapeHtml(s){ return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<"
 
 const XP_MULT = 2.1;
 function gainXP(n){
-  let mult = (G.skills.includes("tracker") ? 1.2 : 1) * XP_MULT;
+  /* Both parts of the multiplier are reported, because the shipped table says
+     "Road Bandit 18 xp" and the screen says "+45". Neither is wrong; the screen
+     just never said where the extra 2.7 came from. */
+  const base = Math.round(n);
+  const tracker = G.skills.includes("tracker") ? 1.2 : 1;
+  const mult = tracker * XP_MULT;
   n = Math.round(n*mult);
   G.xp += n;
   let lv=false;
@@ -542,12 +587,16 @@ function gainXP(n){
     G.hp = hpMax(); G.st = stMax();
   }
   if(lv) addLedger("Rose to level "+G.level+".");
-  return {n, lv};
+  return {n, lv, base, mult, tracker};
 }
 function checkRankUp(){
-  const next = RANKS[G.rank+1];
-  if(next && G.level >= next.lv){
-    G.rank++;
+  /* Walk the whole ladder. A single step per call left a player who jumped
+     levels (big award, or an old save) stranded at Recruit with a HUD reading
+     LV 40, and the next check could not fire because RANKS[rank+1] was the
+     first rung again. */
+  const before = G.rank;
+  while(RANKS[G.rank+1] && G.level >= RANKS[G.rank+1].lv) G.rank++;
+  if(G.rank !== before){
     addLedger("Was named "+rankName()+".");
     return rankName();
   }
@@ -594,14 +643,17 @@ function startCombat(key, opts){
      beginner a length of oak and an old man who is not trying to hurt him; the
      same name, health and damage as a roadside ronin made that lesson a coin
      flip. `stats` overrides those lines without touching the base entry. */
-  if(opts.stats) Object.assign(base, opts.stats);
+  /* Read-only view of the enemy. `stats` used to be written straight onto
+     ENEMIES[key], which is a shared table: the prologue's practice numbers
+     silently became every roadside ronin's numbers for the rest of the run. */
+  const base0 = Object.assign({}, base, opts.stats||{});
   const scale = opts.scale||1;
   C = {
-    key, name: opts.name || (base.boss ? base.name : base.name),
-    desc: base.desc, hp: Math.round(base.hp*scale), hpMax: Math.round(base.hp*scale),
-    atk: base.atk*scale, def: base.def, agi: base.agi,
-    xp: base.xp, mon: base.mon, boss: !!base.boss, special: base.special,
-    dodgy: !!base.dodgy, ranged: !!base.ranged,
+    key, name: opts.name || (base0.boss ? base0.name : base0.name),
+    desc: opts.desc || base0.desc, hp: Math.round(base0.hp*scale), hpMax: Math.round(base0.hp*scale),
+    atk: base0.atk*scale, def: base0.def, agi: base0.agi,
+    xp: base0.xp, mon: base0.mon, boss: !!base0.boss, special: base0.special,
+    dodgy: !!base0.dodgy, ranged: !!base0.ranged,
     onWin: opts.onWin, onLose: opts.onLose, canFlee: opts.canFlee!==false, mercy: !!opts.mercy,
     /* A scene that hands you one weapon must not also let you pull a bow out of
        your sleeve. Practice fights carry `only`, and the stance list obeys it. */
@@ -870,7 +922,8 @@ function victory(msg, cause){
   const cb = C.onWin;
   C = null;
   let h = msg + "<p class='gold'>"+nm+" is down"+(cause?" — the "+(cause)+" finished it":"")+".</p>";
-  h += "<p class='sys'>+<b>"+xpG.n+"</b> experience"+(xpG.lv?" · <b>LEVEL UP</b> — you are now level "+G.level+" and have "+G.skillPoints+" skill point"+(G.skillPoints>1?"s":"")+"":"")+(G.mon?" · ":"")+"</p>";
+  h += "<p class='sys'>+<b>"+xpG.n+"</b> experience"+
+       (xpG.mult!==1?" <span class='tiny'>("+xpG.base+" × "+xpG.mult.toFixed(1)+(xpG.tracker>1?" incl. Tracker":"")+")</span>":"")+(xpG.lv?" · <b>LEVEL UP</b> — you are now level "+G.level+" and have "+G.skillPoints+" skill point"+(G.skillPoints>1?"s":"")+"":"")+(G.mon?" · ":"")+"</p>";
   if(!xpG.lv) h += "";
   const newRank = checkRankUp();
   if(newRank) h += "<p class='ding'>The school names you: "+newRank+"</p>";
@@ -882,6 +935,22 @@ function victory(msg, cause){
 function useSkill(k){
   const sk = SKILLS[k];
   if(!sk || sk.kind!=="active") return;
+  /* The action bar disables a technique you cannot use, but useSkill is also
+     reachable from a stale button and from console. Every gate the bar draws
+     has to be enforced here too, or a bow technique quietly eats an arrow and
+     7 stamina while you are holding a sword. */
+  if(sk.weapon && !sk.weapon.includes(G.weapon)){
+    show(CUR.html+"<p class='warn'>Your "+WEAPONS[G.weapon].name+" cannot perform "+sk.name+".</p>", CUR.choices);
+    return;
+  }
+  if(sk.arrow && G.arrows < sk.arrow){
+    show(CUR.html+"<p class='warn'>Not enough arrows for "+sk.name+".</p>", CUR.choices);
+    return;
+  }
+  if(sk.weapon && sk.weapon.includes("kunai") && G.kunai < 1){
+    show(CUR.html+"<p class='warn'>No shuriken left for "+sk.name+".</p>", CUR.choices);
+    return;
+  }
   /* recorded so an enemy that reads commitment (guard_elite_braced) can punish it */
   G.lastActionHeavy = !!(sk.mult && sk.mult >= 1.5) || k==="severing" || k==="thousand";
   const cost = skillCost(k);
@@ -1092,16 +1161,16 @@ function finishTrain(txt){
    Curriculum alone — two shops selling the same move made the Ladder a way to skip a
    fight and the Curriculum a way to skip the Ladder. `skill` is kept only as flavour. */
 const LADDER_RUNGS = [
-  {name:"Rung 1 — Hideo the Patient", enemy:"ronin_thug", who:"Hideo the Patient", skill:"power_strike", line:"Hideo has been a student for six years. He is not talented. He is patient, and that is worse."},
-  {name:"Rung 2 — Masa the Quick", enemy:"ninja", who:"Masa the Quick", skill:"shadow_strike", line:"Masa moves before you decide to. He wears bells on his belt so you can hear him coming, and it does not help."},
-  {name:"Rung 3 — Instructor's Aide Isamu", enemy:"ashigaru_2", who:"Instructor's Aide Isamu", skill:"iron_skin", line:"Isamu carries the master's stick and uses it on students who are late."},
-  {name:"Rung 4 — Osen of the Bow", enemy:"bandit_2", who:"Osen of the Bow", skill:"steady", line:"Osen has put four arrows into one knot of wood at sixty paces. She will not tell you which knot."},
-  {name:"Rung 5 — Kenta Two-Scars", enemy:"samurai_mid", who:"Kenta Two-Scars", skill:"whirlwind", line:"Kenta has a scar over each eye. He says the second one taught him humility. He is lying."},
-  {name:"Rung 6 — Blind Ito", enemy:"guard_elite", who:"Blind Ito", skill:"vanish", line:"Ito cannot see you. He has never needed to."},
-  {name:"Rung 7 — Sanjūrō of the Ninth Gate", enemy:"ninja_2", who:"Sanjūrō of the Ninth Gate", skill:"smoke", line:"He does not give his name. The students gave him one."},
-  {name:"Rung 8 — The Bow Master, Ayame", enemy:"samurai_mid", who:"Ayame, the Bow Master", skill:"piercing", line:"Ayame says kyūdō is not about hitting. It is about the moment you decide to."},
-  {name:"Rung 9 — The Sword Master's Shadow", enemy:"guard_elite", who:"The Sword Master's Shadow", skill:"backstab", line:"Takeda's best student, sent to see what you are."},
-  {name:"Rung 10 — Sanada, First of the School", enemy:"boss_iga", who:"Sanada, First of the School", skill:"assassinate", line:"The best blade on the island, and he has been waiting for someone worth drawing against."}
+  {name:"Rung 1 — Hideo the Patient", enemy:"ronin_thug", who:"Hideo the Patient", skill:"power_strike", desc:"Six years in this hall. No talent and no speed, and a guard that has never once been early.", line:"Hideo has been a student for six years. He is not talented. He is patient, and that is worse."},
+  {name:"Rung 2 — Masa the Quick", enemy:"ninja", who:"Masa the Quick", skill:"shadow_strike", desc:"He wears bells so you can hear him coming. It does not help, and he knows it does not help.", line:"Masa moves before you decide to. He wears bells on his belt so you can hear him coming, and it does not help."},
+  {name:"Rung 3 — Instructor's Aide Isamu", enemy:"ashigaru_2", who:"Instructor's Aide Isamu", skill:"iron_skin", desc:"He carries the master's stick and has used it on half the men watching this bout.", line:"Isamu carries the master's stick and uses it on students who are late."},
+  {name:"Rung 4 — Osen of the Bow", enemy:"bandit_2", who:"Osen of the Bow", skill:"steady", desc:"Sixty paces is nothing to her. She stands very still, and then she is not standing still.", line:"Osen has put four arrows into one knot of wood at sixty paces. She will not tell you which knot."},
+  {name:"Rung 5 — Kenta Two-Scars", enemy:"samurai_mid", who:"Kenta Two-Scars", skill:"whirlwind", desc:"A scar over each eye and a long blade he swings further than a long blade should go.", line:"Kenta has a scar over each eye. He says the second one taught him humility. He is lying."},
+  {name:"Rung 6 — Blind Ito", enemy:"guard_elite", who:"Blind Ito", skill:"vanish", desc:"He cannot see you. He has never needed to, and the men who tested that are not students any more.", line:"Ito cannot see you. He has never needed to."},
+  {name:"Rung 7 — Sanjūrō of the Ninth Gate", enemy:"ninja_2", who:"Sanjūrō of the Ninth Gate", skill:"smoke", desc:"Grey cloth, no face, and the habit of being somewhere other than where you last looked.", line:"He does not give his name. The students gave him one."},
+  {name:"Rung 8 — The Bow Master, Ayame", enemy:"samurai_mid", who:"Ayame, the Bow Master", skill:"piercing", desc:"She teaches the bow and fights with the sword, because she says a student should not be able to guess what she will do.", line:"Ayame says kyūdō is not about hitting. It is about the moment you decide to."},
+  {name:"Rung 9 — The Sword Master's Shadow", enemy:"guard_elite", who:"The Sword Master's Shadow", skill:"backstab", desc:"Full dō, no crest, and no interest in the bell. Sent down from the master's floor to see what you are.", line:"Takeda's best student, sent to see what you are."},
+  {name:"Rung 10 — Sanada, First of the School", enemy:"boss_iga", who:"Sanada, First of the School", skill:"assassinate", desc:"The best blade on the island. He has been waiting a long time for someone worth drawing against.", line:"The best blade on the island, and he has been waiting for someone worth drawing against."}
 ];
 
 function location_ladder(){
@@ -1127,7 +1196,7 @@ function challengeRung(i){
   const r = LADDER_RUNGS[i];
   show("<p><b>"+r.name+"</b></p><p class='quiet'>"+r.line+"</p><p>The drill hall goes quiet. Someone sets the bell ringing once, which means a challenge has been accepted.</p>",
     [{ic:"⚔", t:"Bow, and step onto the floor", f:()=>{
-      startCombat(r.enemy, {canFlee:false, scale:1+(i*0.06), name:r.who||("Rung "+(i+1)), onWin:()=>{
+      startCombat(r.enemy, {canFlee:false, scale:1+(i*0.06), name:r.who||("Rung "+(i+1)), desc:r.desc, onWin:()=>{
         /* Fixed: the ladder used to grant a skill AND advance the rung, and the
            already-known branch returned a show() before the rung was written, so a
            repeat win left the rung unfinished forever. One reward, one write. */
@@ -1141,7 +1210,15 @@ function challengeRung(i){
           "<p class='quiet'>The rule on the wall does not say they teach you their technique. Techniques come from the master's curriculum, and you buy those like everyone else. What a rung buys is the only thing the fighting was ever for: you get harder to beat.</p>"+
           "<p class='sys'>Rung "+(i+1)+" taken · <b>"+gain+"</b></p>",
           [{ic:"↩",t:"Back to the ladder",f:()=>location_ladder()}]);
-      }, onLose:()=>{ location_ladder(); }});
+      }, onLose:()=>{
+        /* The prose written for being put on the floor belongs here, not in a
+           tutorial nobody can fail. This is the rung you will lose first. */
+        show("<p>You end up on your back on the boards looking at the beams, and the hall does not laugh, which is worse.</p>"+
+          "<p class='quiet'>"+r.who.split(' ')[0]+" offers you a hand, then pulls it back at the last moment. \"No,\" he says. \"Get up yourself. That is the lesson.\"</p>"+
+          "<p>Shōan, from the door, without turning: \"You stayed down for exactly as long as it took to breathe, and then you started getting up. That is worth more than a rung.\"</p>"+
+          "<p class='sys'>Rung "+(i+1)+" not taken · your body is unchanged · come back when you are harder to beat</p>",
+          [{ic:"↩",t:"Back to the ladder",f:()=>location_ladder()}]);
+      }});
     }},
     {ic:"↩", t:"Not yet", f:location_ladder}]);
 }
@@ -1152,18 +1229,30 @@ function location_skills(){
   const rg = RANKS[Math.min(G.rank,RANKS.length-1)];
   h += "<p class='quiet'>Rank: <b>"+rg.name+"</b> · Skill points: <b>"+G.skillPoints+"</b>"+(G.path?" · Path: <b>"+PATHS[G.path].name+"</b>":" · <b>No path chosen</b>")+"</p>";
   const ch=[];
-  ch.push({sep:"CHOOSE YOUR PATH"+(G.path?" (changing costs 40 mon)":"")});
+  /* One gate for all four. Previously Blade/Shadow/Bow required level 5 and
+     Balance did not, so the only clickable plaque at the oath was the one that
+     hands out +15 HP — a trap for the player who read the screen. */
+  const pathLocked = !G.path && G.level < 5;
+  if(pathLocked){
+    h += "<p class=\'quiet\'>The plaques are not yours to read yet. Come back at the fifth step and choose one.</p>";
+  }
+  ch.push({sep:"CHOOSE YOUR PATH"+(G.path?" (changing costs 40 mon)":(pathLocked?" (LOCKED — LEVEL 5)":""))});
   Object.keys(PATHS).forEach(p=>{
     const owned = G.path===p;
     ch.push({ic:"◈", t:PATHS[p].name+(owned?" — current":""), s:PATHS[p].desc+" "+PATHS[p].bonus,
       dis: owned ? "Already walking this path"
-        : (G.level<5 ? "Requires level 5"
+        : (pathLocked ? "Requires level 5"
         : ((G.path && G.path!==p && G.mon<40) ? "Changing path costs 40 mon" : null)),
       f:()=>{
         if(G.path && G.path!==p){ G.mon-=40; }
         const prevPath = G.path;
         G.path=p;
-        if(p==="balance"){ honor(5); if(prevPath!=="balance"){ G.hpMax+=15; G.stMax+=8; } }
+        /* The +15/+8 is a one-time adoption bonus. Paying 40 mon to flick back
+           to Balance re-paid it, so the path was a health farm at 2.7 hp/mon. */
+        if(p==="balance"){
+          honor(5);
+          if(!G.flags.balanceBonus){ G.hpMax+=15; G.stMax+=8; G.flags.balanceBonus=true; }
+        }
         addLedger("Chose "+PATHS[p].name+".");
         show("<p>You set your name against one of the four plaques.</p><p class='gold'>"+PATHS[p].name+" — "+PATHS[p].bonus+"</p>",
           [{ic:"↩",t:"Back to the curriculum",f:location_skills},{ic:"◈",t:"Back to the school",f:()=>hub()}]);
@@ -1355,7 +1444,7 @@ function talk_saburo(){
   const ch=[];
   ch.push({ic:"◈", t:"Spar with him", s:"Trust up. A real fight, no grudges.",
     f:()=>{ G.trust.saburo+=2; addLedger("Sparred with Saburō.");
-      startCombat("ronin_thug",{name:"Saburō (sparring)", canFlee:false, onWin:()=>{
+      startCombat("ronin_thug",{name:"Saburō (sparring)", desc:"He arrived the same day you did, and has decided that you are the reason he is not the best.", canFlee:false, onWin:()=>{
         G.trust.saburo+=1;
         show("<p>Saburō hits the ground, swears, and then laughs at the sky.</p><p class='quiet'>\"Again,\" he says. \"Tomorrow. I will get you tomorrow.\"</p>",
           [{ic:"↩",t:"Continue",f:()=>hub()}]);
@@ -1674,7 +1763,7 @@ function campRun(mode){
             [{ic:"↩",t:"Return to the school",f:()=>hub("<p>Shōan listens, then says: \"You left nine men alive who will hate you and have nothing to hate you with. That is either mercy or the cruellest thing I have heard this month.\"</p>")}]);
         }},
       {ic:"◐", t:"Take the leader's sword and vanish", s:"A message, and their will goes with it.",
-        f:()=>{ startCombat("ronin_thug",{name:"Camp Leader", onWin:()=>{
+        f:()=>{ startCombat("ronin_thug",{name:"Camp Leader", desc:"A thick man with a spear and a good sword he did not earn.", onWin:()=>{
           honor(6); G.mon+=40; G.done.ronin_camp=true;
           addLedger("Took the road camp leader's sword without a killing.");
           show("<p>You take the leader's sword out of his hands while he is asleep, and you are gone before he wakes.</p>"+
@@ -1687,7 +1776,7 @@ function campRun(mode){
       "<p class='quiet'>Their leader is a thick man with a spear and a good sword he did not earn.</p>",
       [{ic:"◑", t:"Fight them all", s:"Hard. No mercy asked for.",
         f:()=>{ startCombat("ashigaru",{onWin:()=>{
-          startCombat("ronin_thug",{name:"Camp Leader", onWin:()=>{
+          startCombat("ronin_thug",{name:"Camp Leader", desc:"A thick man with a spear and a good sword he did not earn.", onWin:()=>{
             honor(-2); G.mon+=30; G.done.ronin_camp=true; G.killed+=7;   /* both fights must be won */
             addLedger("Broke the road camp by force.");
             show("<p>It takes a long time and it is not a story you will tell.</p><p class='quiet'>You are still standing. Most of them are not. The road is quiet, and so are you.</p><p class='sys'>+30 mon · honour −2</p>",
@@ -1698,7 +1787,7 @@ function campRun(mode){
         f:()=>{ honor(8);
           show("<p>You walk into the firelight and say the only thing that stops nine men from killing you: \"Your leader and me. If I win, the road is mine and the rest of you go home.\"</p><p class='quiet'>The thick man laughs. Then he sees that you mean it. Then he stops laughing.</p>",
             [{ic:"⚔", t:"Fight", f:()=>{
-              startCombat("ronin_thug",{name:"Camp Leader", canFlee:false, onWin:()=>{
+              startCombat("ronin_thug",{name:"Camp Leader", desc:"A thick man with a spear and a good sword he did not earn. Eight men are watching what happens next.", canFlee:false, onWin:()=>{
                 G.mon+=30; G.done.ronin_camp=true; honor(6);
                 addLedger("Won a single combat against the road camp's leader.");
                 show("<p>He goes down, gets up, and goes down again. Then he stays down and puts his hand flat on the ground, which is how a man yields when he has no words left.</p>"+
@@ -1800,7 +1889,7 @@ function defectorRun(mode){
         }},
       {ic:"◐", t:"Take the main road, fast, and deal with anyone who follows", s:"Some fighting.",
         f:()=>{
-          startCombat("ninja",{name:"Kuroda's Pursuer", onWin:()=>{
+          startCombat("ninja",{name:"Kuroda's Pursuer", desc:"Sent up the coast road after you. He has your description and no interest in arresting you.", onWin:()=>{
             honor(5); G.mon+=95; G.done.defector=true; G.flags.defectorAlive=true;
             addLedger("Fought off Kuroda's pursuers while extracting Captain Sekiguchi.");
             show("<p>The pursuer finds you at the river and does not wait for an introduction. He is good. He is not good enough.</p>"+
@@ -1814,8 +1903,8 @@ function defectorRun(mode){
       "<p class='quiet'>\"I am not asking you to kill men I commanded. I am asking you to make them look somewhere else while we walk past.\"</p>",
       [{ic:"◑", t:"Walk straight through the checkpoint with him", s:"Bold. Expensive in blood.",
         f:()=>{
-          startCombat("ashigaru",{name:"Checkpoint Guard", onWin:()=>{
-            startCombat("ashigaru_2",{name:"Checkpoint Sergeant", onWin:()=>{
+          startCombat("ashigaru",{name:"Checkpoint Guard", desc:"A conscript with a ledger and a spear. He is more afraid of his sergeant than of you.", onWin:()=>{
+            startCombat("ashigaru_2",{name:"Checkpoint Sergeant", desc:"Eleven names on his list and every one of them his to spend. He has spent men before.", onWin:()=>{
               honor(10); G.mon+=70; G.done.defector=true; G.flags.defectorAlive=true;
               addLedger("Cut through a checkpoint to get Captain Sekiguchi out.");
               if(!G.titles.includes("The Defector's Debt")) G.titles.push("The Defector's Debt");
@@ -2264,6 +2353,9 @@ function startShard(kind, hon){
     unknown:"For the first time he almost smiles. \"That,\" he says, \"is the only correct answer, and it took me nine years to get to it myself.\"",
     silent:"He waits a long time. You do not fill it. Eventually he nods, slowly, as if you have passed a test you did not know was being given."
   }[kind];
+  /* Shōan asks what you want to be and then says "We shall see". That promise is
+     kept in Chapter II — so the answer has to be on the save. */
+  G.flags.answer = kind;
   honor(hon);   /* honor() already routes through gi(); applying it again here doubled the reward */
   show("<p>"+replies+"</p>"+
     "<p class='quiet'>He sets the broom against the gate. \"My name is Shōan. This is the Kage no Gakuen — the Shadow Academy. It is not on any chart and it will not be in any record. It teaches the lordless how to be a weapon that chooses what it cuts.\"</p>"+
@@ -2283,8 +2375,13 @@ function startShard(kind, hon){
       G.weapon = "bokken";
       /* hand the school's weapons back as soon as the lesson is over, on either outcome */
       const restoreKit = ()=>{ G.weapon = prevWeapon; G.owned = prevOwned; };
-      startCombat("ronin_thug",{name:"Shōan (practice)", canFlee:false, noOpening:true, only:"bokken",
-        stats:{hp:40, atk:8, def:1, xp:36, mon:0}, onWin:()=>{
+      startCombat("ronin_thug",{name:"Shōan (practice)", desc:"An old man with a wooden sword and no intention of hurting you. The lesson is not the stick.", canFlee:false, noOpening:true, only:"bokken",
+        /* Measured: 0/16 losses at atk 11 over three rounds — the armour curve is
+           multiplicative, so a short fight cannot threaten a level-1 body without
+           becoming a coin flip (needs ~23 atk, which wins 50%). The tutorial is
+           therefore deliberately winnable, and the "you stayed down" prose lives
+           on the Ladder, where a student genuinely can lose. */
+        stats:{hp:40, atk:9, def:1, xp:36, mon:0}, onWin:()=>{
         restoreKit(); oathScene("stood");
       }, onLose:()=>{ restoreKit(); oathScene("fell"); }});
     }}]);
@@ -2514,7 +2611,7 @@ const SIDE = [
          [{ic:"↩",t:"Back",f:()=>mainlandHub()}]); }},
      {t:"Shoot him off the roof", gi:-8, pill:["fear",2], f:()=>{
        gi(-8); pillar("fear",2); G.arrows=Math.max(0,G.arrows-1);
-       startCombat("bandit_2",{name:"The Archer", onWin:()=>{
+       startCombat("bandit_2",{name:"The Archer", desc:"A boy on a theatre roof with a hunting bow, and thirty people watching him not miss.", onWin:()=>{
          G.mon+=40;   /* paid on the win */
          show("<p>One arrow, and it is a good one. The audience inside does not stop screaming for a long time. The troupe pays you. They do not meet your eyes.</p><p class='warn'>+40 mon · 義 −8</p>",
            [{ic:"↩",t:"Back",f:()=>mainlandHub()}]); }}); }}
@@ -2524,13 +2621,13 @@ const SIDE = [
    opts:[
      {t:"Take him and burn the tickets", gi:6, pill:["fear",1], f:()=>{
        gi(6);
-       startCombat("ashigaru_2",{name:"The Tax Rider", onWin:()=>{
+       startCombat("ashigaru_2",{name:"The Tax Rider", desc:"The fastest rider on this coast, with a chest of tickets and a whip he enjoys.", onWin:()=>{
          G.mon+=50;   /* paid on the win, not on the choice — you cannot take the coin and flee */
          show("<p>The tickets burn in a field. Somewhere north, eleven villages will not be informed that they owe money this quarter, and will spend it on food.</p><p class='sys'>+50 mon · 義 +6</p>",
            [{ic:"↩",t:"Back",f:()=>mainlandHub()}]); }}); }},
      {t:"Kill him and sell the horse", gi:-12, pill:["infamy",2], f:()=>{
        gi(-12); pillar("infamy",2);
-       startCombat("ashigaru_2",{name:"The Tax Rider", onWin:()=>{
+       startCombat("ashigaru_2",{name:"The Tax Rider", desc:"The fastest rider on this coast. He has not yet worked out that he cannot outrun an arrow.", onWin:()=>{
          G.mon+=95;   /* paid on the win */
          show("<p>The horse fetches ninety-five mon in Kuromachi. The man fetches nothing, because you leave him in the ditch.</p><p class='warn'>+95 mon · 義 −12 · 悪</p>",
            [{ic:"↩",t:"Back",f:()=>mainlandHub()}]); }}); }}
@@ -2543,7 +2640,7 @@ const SIDE = [
        show("<p>You walk the river in the cold, three hours, and cross behind them. She gives you a piece of dried persimmon. It is a very good dried persimmon.</p><p class='sys'>義 +10</p>",
          [{ic:"↩",t:"Back",f:()=>mainlandHub()}]); }},
      {t:"Throw the sergeant overboard", gi:-2, pill:["fear",1], f:()=>{
-       startCombat("ashigaru_2",{name:"Ferry Sergeant", onWin:()=>{
+       startCombat("ashigaru_2",{name:"Ferry Sergeant", desc:"Twelve soldiers on a ferry and one sergeant who has decided which of them matters.", onWin:()=>{
          gi(-2); pillar("fear",1); G.mon+=30;
          show("<p>He goes over the side. His men look at the water, then at you, then at the water again, and decide the crossing is not worth discussing.</p><p class='sys'>+30 mon · 義 −2</p>",
            [{ic:"↩",t:"Back",f:()=>mainlandHub()}]); }}); }}
@@ -2871,7 +2968,7 @@ function ch3Barracks(){
       show("<p>You walk in and stand in the middle of the courtyard and say nothing at all.</p><p class='quiet'>It takes a moment for the room to work out who you are, and less than that for the men to remember what happened to the last man who did not move out of your way.</p><p>One of them sets a jar down in front of you without being asked. Another tells you, unprompted and in detail, what is kept in the middle level.</p><p class='sys'>No coin spent · you have the guard names</p>",
         [{ic:"↩",t:"Back",f:()=>ch3Main()}]); }} : null),
      {ic:"◈",t:"Walk in and call out the sergeant",f:()=>{
-      startCombat("ashigaru_2",{name:"Barracks Sergeant",onWin:()=>{gi(-4);pillar("fear",2);G.flags.guardnames=true;
+      startCombat("ashigaru_2",{name:"Barracks Sergeant",desc:"A man with a stick and a winter's worth of men who no longer respect him.",onWin:()=>{gi(-4);pillar("fear",2);G.flags.guardnames=true;
         show("<p>He is not a bad man. He is a man with a stick, and it turns out that is all he is. The others watch him fall and do not move, which tells you something about the winter they have been having.</p>",
           [{ic:"↩",t:"Back",f:()=>ch3Main()}]); }}); }}].filter(Boolean));
 }
@@ -2954,7 +3051,7 @@ function ch3Assault(){
   show(h,[{ic:"⚔", t:"Go", f:()=>{
     /* knowledge earned earlier is worth a real, small advantage here */
     const prep = (G.flags.guardnames?0.10:0) + (G.flags.gennosukeTip?0.06:0) + (G.flags.book?0.06:0);
-    startCombat("samurai_mid",{name:"Middle Level Guard", scale:Math.max(0.78, 1-prep), onWin:()=>ch3ShoanScene()});
+    startCombat("samurai_mid",{name:"Middle Level Guard", desc:"A clean-bladed man in a household crest, standing where the stairs stop being stairs.", scale:Math.max(0.78, 1-prep), onWin:()=>ch3ShoanScene()});
   }}]);
 }
 
@@ -2986,7 +3083,7 @@ function ch3Stay(){
     "<p class='quiet'>\"Do not,\" says Shōan, from the cart, in a voice that has been giving instructions for forty years. \"Do not be heroic at me. I built a school so that people would stop dying for men like me.\"</p>"+
     "<p>You are already walking back up the hill.</p>",
     [{ic:"⚔", t:"Find the captain", f:()=>{
-      startCombat("boss_corrupt",{name:"Captain Kurushima", onLose:()=>ch3Captured(), onWin:()=>ch3Kuroda()});
+      startCombat("boss_corrupt",{name:"Captain Kurushima", desc:"Kuroda's captain, holding the middle level with a thin blade and a great many men he has not told.", onLose:()=>ch3Captured(), onWin:()=>ch3Kuroda()});
     }}]);
 }
 

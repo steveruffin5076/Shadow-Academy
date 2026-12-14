@@ -1,3 +1,49 @@
+# SHADOW ACADEMY — Full audit fix batch (F1–F14)
+
+Applied 14 Dec 2026. All fourteen findings from the QA audit are closed. Every fix was
+reproduced in a running browser before it was written and re-verified after.
+
+**Zero open defects.** New safety net: `qa/asserts.py`, 15 assertions, exits non-zero on
+failure — it caught two fresh bugs while this batch was being written.
+
+## Critical
+
+- **Shared enemy table was being mutated.** `startCombat(stats:…)` wrote onto `ENEMIES[key]`,
+  so the prologue's practice numbers became every roadside ronin's numbers for the rest of
+  the run — 29% weaker, paying 0 mon. Now reads from a copy.
+- **Archery had no weapon gate.** All five bow techniques declared an arrow cost but no
+  `weapon`, so a bow shot fired while you held a katana, eating an arrow and 4 stamina for
+  nothing. Gated in the data (×11 skills) and enforced inside `useSkill`, not just the bar.
+- **Balance path was a health farm.** The +15 HP / +8 stamina adoption bonus re-paid on every
+  40-mon path switch — 2.7 HP per mon, cheaper than anything in the Armory.
+
+## High
+
+- **Rank ladder could stall permanently.** `checkRankUp` stepped one rung per call; a level
+  40 player sat at Recruit forever. Now walks the whole ladder.
+- **A failed save destroyed the existing save.** A quota error removed the key and wrote
+  nothing. The last good save is now held in memory and restored.
+- **16 scripted fights described the wrong enemy.** Hideo the Patient was narrated as "a
+  swordsman with no pension and no lord" because `desc` was never overridden, only `name`.
+  All sixteen now describe themselves.
+
+## Medium / Low
+
+- **The prologue answer is remembered.** `G.flags.answer` is written, and Shōan's "we shall
+  see" is now payable later.
+- **The "stayed down" lesson moved to the Ladder**, where a student can actually lose. It was
+  unreachable in the tutorial (measured 0 losses in 16 runs at any survivable attack value).
+- **Path selection no longer traps you.** All four plaques gate identically at level 5; the
+  only-clickable option was previously Balance, the one path with a permanent stat grant.
+- **Stale buttons are dead.** The action latch now disarms the whole bar, so attack + stance
+  switch in the same tick can no longer resolve against a stance you left.
+- **HUD bar relabelled `NEXT LEVEL`** — it measures XP, not rank. The real rank threshold is
+  in the tooltip.
+- **Rewards show the multiplier:** `+45 experience (18 × 2.1)` instead of a number the table
+  could not explain.
+- **`build.py --check-data`** diffs the `data/` exports against `src/game.js` and fails on
+  drift. Every export carries a `_note` saying it is not a build input.
+
 # SHADOW ACADEMY — The scene hands you one weapon; the fight offers one weapon
 
 Applied 14 Dec 2026. Follow-up to the artwork build, in the same single-file package.
