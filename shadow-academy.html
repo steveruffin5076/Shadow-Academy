@@ -160,6 +160,20 @@
   input[type=text]{background:#0c0b09;border:1px solid var(--line);color:var(--paper);
     font:inherit;font-size:16px;padding:12px 14px;width:100%;letter-spacing:.06em;border-radius:2px}
   input[type=text]:focus{outline:0;border-color:var(--red)}
+  /* Short windows (the 600 px itch.io frame, small laptops): the whole title
+     menu has to be on screen without scrolling. */
+  @media (max-height:800px){
+    #text:has(.titlebox) .narr-head{ display:none; }
+    #app:has(.titlebox){ padding-top:8px; padding-bottom:8px; }
+    .panel:has(.titlebox){ padding-top:6px; padding-bottom:0; }
+    .titlebox{ padding:0 !important; }
+    .titlebox svg{ width:210px !important; height:92px !important; margin-bottom:0 !important; }
+    .titlebox .kanji{ margin-bottom:0; }
+    .titlebox h1.title{ font-size:36px; margin:8px 0 4px; }
+    .titlebox .sub{ margin-bottom:10px; }
+    .titlebox .blurb{ margin-bottom:10px !important; line-height:1.5 !important; font-size:13px !important; }
+    #app:has(.titlebox) .act{ padding-top:6px; padding-bottom:6px; min-height:0; }
+  }
 </style>
 </head>
 <body>
@@ -3673,7 +3687,7 @@ function mark(k){
 function titleScreen(){
   G=null; CUR={html:"",choices:[]};
   $("hud").style.display="none";
-  $("text").innerHTML = "<div class='center' style='padding:18px 0 8px'>"+
+  $("text").innerHTML = "<div class='center titlebox' style='padding:18px 0 8px'>"+
     "<svg viewBox='0 0 320 140' width='300' height='131' style='display:block;margin:0 auto 6px' aria-hidden='true'>"+
     "<defs><radialGradient id='moon' cx='50%' cy='50%' r='50%'><stop offset='0%' stop-color='#e8e1d4' stop-opacity='.95'/><stop offset='100%' stop-color='#e8e1d4' stop-opacity='0'/></radialGradient></defs>"+
     "<circle cx='230' cy='42' r='30' fill='url(#moon)'/>"+
@@ -3689,7 +3703,7 @@ function titleScreen(){
     "<div class='kanji'>影 の 学 園</div>"+
     "<h1 class='title'>Shadow <span>Academy</span></h1>"+
     "<div class='sub'>Kage no Gakuen · Japan, 1599</div>"+
-    "<p style='max-width:520px;margin:0 auto 22px;color:var(--dim);font-size:14px;line-height:1.7'>A nameless drifter lands on an island that appears on no chart. In the fog there is a school for the lordless — where the ronin's blade and the shinobi's shadow are taught as one thing.</p>"+
+    "<p class='blurb' style='max-width:520px;margin:0 auto 22px;color:var(--dim);font-size:14px;line-height:1.7'>A nameless drifter lands on an island that appears on no chart. In the fog there is a school for the lordless — where the ronin's blade and the shinobi's shadow are taught as one thing.</p>"+
     "</div>";
   const ch=[];
   if(loadPrologue()) ch.push({ic:"◈",t:"Continue the prologue",f:resumePrologue});
