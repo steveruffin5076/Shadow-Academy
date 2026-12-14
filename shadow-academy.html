@@ -194,7 +194,7 @@
 <script>
 /* ============================================================
    SHADOW ACADEMY — Kage no Gakuen
-   A text role-playing game set in Japan, 1582. No supernatural.
+   A text role-playing game set in Japan, 1599. No supernatural.
    ============================================================ */
 "use strict";
 
@@ -647,7 +647,11 @@ function startCombat(key, opts){
      ENEMIES[key], which is a shared table: the prologue's practice numbers
      silently became every roadside ronin's numbers for the rest of the run. */
   const base0 = Object.assign({}, base, opts.stats||{});
-  const scale = opts.scale||1;
+  /* Each loss to the same enemy takes 10% off its health and attack (floor 70%),
+     so no fight can become a permanent wall. A win clears the count. */
+  const lost = (G.losses && G.losses[key]) || 0;
+  const ease = Math.max(0.7, 1 - 0.1*lost);
+  const scale = (opts.scale||1) * ease;
   C = {
     key, name: opts.name || (base0.boss ? base0.name : base0.name),
     desc: opts.desc || base0.desc, hp: Math.round(base0.hp*scale), hpMax: Math.round(base0.hp*scale),
@@ -664,6 +668,7 @@ function startCombat(key, opts){
     approach: opts.approach||null
   };
   let t = "<p>You face <b>"+C.name+"</b>.</p><p class='quiet'>"+C.desc+"</p>";
+  if(lost) t += "<p class='sys'>You have learned from losing. This opponent is "+Math.round((1-ease)*100)+"% weaker this time.</p>";
   if(opts.allies && opts.allies.length){
     const eff = {
       saburo:()=>{ C.hp = Math.round(C.hp*0.93); return "Saburō takes the first rush and bleeds for it — Kuroda starts wounded."; },
@@ -916,6 +921,7 @@ function victory(msg, cause){
   G.mon += C.mon;
   G.killed++;
   const nm = C.name;
+  if(G.losses) delete G.losses[C.key];
   honor(C.boss?4:1);
   if(C.mercy) G.spared++;
   addLedger("Defeated "+nm+".");
@@ -1024,6 +1030,7 @@ function defeat(){
   const cb = C?C.onLose:null;
   const wasBoss = !!(C && C.boss);
   const bossName = C?C.name:"";
+  if(C){ G.losses = G.losses||{}; G.losses[C.key] = (G.losses[C.key]||0)+1; }
   C=null;
   addLedger("Was beaten by "+nm+".");
   // The school does not let students die easily.
@@ -1056,13 +1063,13 @@ function hub(html){
   if(G.chapter>=2 || G.chapter1Done) body += recapShort();
   if(G.hp < hpMax()*0.5) body += "<p class='warn'>Your wounds are bad. The infirmary — or at least a bandage.</p>";
   if(G.skillPoints>0) body += "<p class='gold'>You have "+G.skillPoints+" unspent skill point"+(G.skillPoints>1?"s":"")+". Visit the curriculum.</p>";
-  if(!G.path && G.level>=5) body += "<p class='gold'>You are ready to choose a path. Speak with the headmaster.</p>";
+  if(!G.path && G.level>=5) body += "<p class='gold'>You are ready to choose a path. "+(G.flags.raided?"Open the curriculum.":"Speak with the headmaster.")+"</p>";
   if(G.chapter>=3 && !G.flags.finalBattle && G.ch3steps>=5) body += "<p class='warn'>The last day is here. There is no more time to prepare — go to Kurosawa or lose the old man.</p>";
 
   show(body, [
     {sep:"THE SCHOOL"},
     {ic:"◈", t:"Training Yard", s:"Spar, drill, and raise your attributes.", f:()=>location_training()},
-    {ic:"⬆", t:"The Ladder", s:"Challenge senior students. Beat them, take their technique.", f:()=>location_ladder()},
+    {ic:"⬆", t:"The Ladder", s:"Challenge senior students. Each rung you take makes you harder to beat.", f:()=>location_ladder()},
     {ic:"◇", t:"Curriculum", s:"Spend skill points. Choose and change your path.", f:()=>location_skills()},
     {ic:"⚒", t:"Armory", s:"Weapons, arrows, shuriken, sharpening, and names for your blades.", f:()=>location_armory()},
     {ic:"✚", t:"Infirmary", s:"Treat your wounds. Chiyo the medic has seen worse.", f:()=>location_infirmary()},
@@ -1079,7 +1086,7 @@ function hub(html){
     {ic:"⛵", t:"The Docks — take a contract", s:"Sail to the mainland and do the school's work.", f:()=>location_contracts()},
     {ic:"⛵", t:"Sail to the mainland town", s:G.chapter1Done?"Chapter II: side work, the market, and the province.":"Finish your contracts before you leave the island.", dis:G.chapter1Done?null:"Chapter I is not finished", f:()=>G.chapter2Done?mainlandHub():act2Intro()},
     {ic:"◈", t:"Walk the island roads", s:"A day out among the villages: one encounter, no pay, and whatever it costs you.", f:()=>location_mainland()},
-    {ic:"⚔", t:"Kurosawa — the fortress", s:G.chapter2Done?"Chapter III: five days, one old man, and a castle.":"Finish the province first.", dis:G.chapter2Done?null:"Chapter II is not finished", f:()=>act3Intro()},
+    {ic:"⚔", t:"Kurosawa — the fortress", s:G.chapter2Done?"Chapter III: five days, one old man, and a castle.":"Finish the province first.", dis:G.chapter2Done?null:"Chapter II is not finished", f:()=>goKurosawa()},
     {ic:"✎", t:"Rest until morning", s:"Recover health and stamina. The world turns.", f:()=>rest()},
     {ic:"✎", t:"Save & quit", s:"Your progress is kept in this browser.", f:()=>{ save(); show("<p>Progress saved. You may close the tab.</p>",[{ic:"↩",t:"Back",f:()=>hub()}]); }}
   ]);
@@ -1149,11 +1156,11 @@ function location_training(){
   ch.push({ic:"↩", t:"Back to the school", f:()=>hub()});
   show("<p>The training yard is packed earth and old blood. Students drill in rows. A master walks behind them, correcting grips with a bamboo stick.</p><p class='quiet'>Every day spent here is a day not spent working — but a sharper blade earns more.</p>", ch.slice(0,-2).concat([{ic:"↩",t:"Back to the school",f:()=>hub()}]));
 }
-function finishTrain(txt){
+function finishTrain(txt, again){
   save();
   const newRank = checkRankUp();
   show("<p>"+txt+"</p>"+(newRank?"<p class='ding'>The school names you: "+newRank+"</p>":""),
-    [{ic:"↩",t:"Continue",f:location_training},{ic:"◈",t:"Back to the school",f:()=>hub()}]);
+    [{ic:"↩",t:"Continue",f:again||location_training},{ic:"◈",t:"Back to the school",f:()=>hub()}]);
 }
 
 /* ---------------- THE LADDER ---------------- */
@@ -1299,7 +1306,7 @@ function location_armory(){
       dis:G.mon<80?"Need 80 mon":null,
       f:()=>{ G.mon-=80; G.flags.masterLesson=true; G.hpMax+=12; G.hp=Math.min(hpMax(),G.hp+12);
         addLedger("Paid Kanae for a lesson in the forge.");
-        finishTrain("Two hours at the bellows with a woman who does not compliment work. Your hands blister and then stop blistering. +12 maximum health, and she calls you by your name afterwards."); }});
+        finishTrain("Two hours at the bellows with a woman who does not compliment work. Your hands blister and then stop blistering. +12 maximum health, and she calls you by your name afterwards.", location_armory); }});
   } else {
     ch.push({t:"✓ Kanae's lesson taken", s:"+12 maximum health. She will not teach it twice.", dis:"Already taken"});
   }
@@ -1310,16 +1317,16 @@ function location_armory(){
     const maxed = (G.weaponLv.katana>=8 && G.weaponLv.wakizashi>=8);
     ch.push({ic:"◈", t:"Sharpen and oil your blades", cost:cost+" mon", s:"Katana or wakizashi +1 level (+8% damage). Against armour that is worth far more than it sounds — the men at the end of this story are armoured.",
       dis:maxed?"Both are as fine as they will get":(G.mon<cost?"Need "+cost+" mon":null),
-      f:()=>{ G.mon-=cost; const w = G.weaponLv.katana<=G.weaponLv.wakizashi?"katana":"wakizashi"; G.weaponLv[w]++; addLedger("Sharpened the "+WEAPONS[w].name+"."); finishTrain("Kanae takes your "+WEAPONS[w].name+", turns it, and finds every fault you have been ignoring. Then she fixes them."); }});
+      f:()=>{ G.mon-=cost; const w = G.weaponLv.katana<=G.weaponLv.wakizashi?"katana":"wakizashi"; G.weaponLv[w]++; addLedger("Sharpened the "+WEAPONS[w].name+"."); finishTrain("Kanae takes your "+WEAPONS[w].name+", turns it, and finds every fault you have been ignoring. Then she fixes them.", location_armory); }});
   })();
   ch.push({ic:"◈", t:"Buy 12 arrows", cost:"12 mon", s:"Yumi ammunition. One mon a shaft.", dis:G.mon<12?"Need 12 mon":null,
-    f:()=>{ G.mon-=12; G.arrows+=12; finishTrain("Twelve shafts, fletched properly. Kanae flicks one and nods at the sound."); }});
+    f:()=>{ G.mon-=12; G.arrows+=12; finishTrain("Twelve shafts, fletched properly. Kanae flicks one and nods at the sound.", location_armory); }});
   ch.push({ic:"◈", t:"Buy 6 shuriken", cost:"8 mon", s:"Thrown iron, honestly balanced.", dis:G.mon<8?"Need 8 mon":null,
-    f:()=>{ G.mon-=8; G.kunai+=6; finishTrain("Six shuriken, honest iron, balanced well enough to trust."); }});
+    f:()=>{ G.mon-=8; G.kunai+=6; finishTrain("Six shuriken, honest iron, balanced well enough to trust.", location_armory); }});
   ch.push({ic:"◈", t:"Buy 2 medicinal decoctions", cost:"16 mon", s:"+24 health each, and they travel with you.",
-    dis:G.mon<16?"Need 16 mon":null, f:()=>{ G.mon-=16; G.items.potion+=2; finishTrain("Chiyo measures out two paper twists of bitter powder and does not ask what you intend to do with them."); }});
+    dis:G.mon<16?"Need 16 mon":null, f:()=>{ G.mon-=16; G.items.potion+=2; finishTrain("Chiyo measures out two paper twists of bitter powder and does not ask what you intend to do with them.", location_armory); }});
   ch.push({ic:"◈", t:"Buy 2 field bandages", cost:"6 mon", s:"+16 health each.",
-    dis:G.mon<6?"Need 6 mon":null, f:()=>{ G.mon-=6; G.items.bandage+=2; finishTrain("Clean linen and a jar of something that stings."); }});
+    dis:G.mon<6?"Need 6 mon":null, f:()=>{ G.mon-=6; G.items.bandage+=2; finishTrain("Clean linen and a jar of something that stings.", location_armory); }});
   ch.push({sep:"NAMING"});
   if(!G.blade.katana.name && G.level>=3){
     ch.push({ic:"✎", t:"Name your katana", s:"A blade that has done something wants a name. Grants a permanent trait.",
@@ -1402,6 +1409,10 @@ function location_ledger(){
    PEOPLE
    ============================================================ */
 function talk_shoan(){
+  if(G.flags.raided){
+    return show("<p>The headmaster's hall is empty. The shutters are still open to the sea, and nobody wants to be the one who closes them.</p>",
+      [{ic:"↩", t:"Leave", f:()=>hub()}]);
+  }
   if(!G.path && G.level>=5){
     return show("<p>Shōan is in the headmaster's hall with the shutters open to the sea, and does not turn around when you kneel.</p>"+
       "<p class='quiet'>\"You have been here long enough,\" he says. \"Long enough that the school has stopped teaching you and started waiting for you to decide who you are. Choose a path. Not a weapon — a way.\"</p>",
@@ -1590,7 +1601,7 @@ const CONTRACTS = [
 
   /* ---- CHAPTER III ---- */
   {id:"takeda", act:3, name:"The Sword Master", lv:8, pay:0, xp:260, story:true, boss:"boss_betrayer", desc:"Instructor Takeda sold the island. Find him before Kuroda's fleet arrives.",
-   brief:"<p>The hall is full and nobody is sitting. Takeda's room is empty: his swords are gone, his student plaques are gone, and his name has been chiselled off the wall with something sharp and patient.</p><p class='quiet'>\"He has been sending boats for a year,\" Shōan says. His voice is completely level. \"A year. Every student who fell on the Ladder and got back up, he wrote down their names and their weaknesses. It was not for the school. It was for the man who paid for it.\"</p><p>\"He is at the north cove waiting for the fleet. Bring him back or bring him down. I would prefer the first. I will not pretend I get a say.\"</p>",
+   brief:"<p>The hall is full and nobody is sitting.</p><p class='quiet'>\"He has been sending boats for a year,\" Shōan says. His voice is completely level. \"A year. Every student who fell on the Ladder and got back up, he wrote down their names and their weaknesses. It was not for the school. It was for the man who paid for it.\"</p><p>\"He is at the north cove waiting for the fleet. Bring him back or bring him down. I would prefer the first. I will not pretend I get a say.\"</p>",
    shadow:{pay:200, honor:4, desc:"Go through the cove's rocks in the dark, alone, and end it before the fleet lands.",
      run:()=>runApproach("takeda","shadow")},
    blade:{pay:150, honor:16, desc:"Walk down the north cove path in daylight and let him see you coming.",
@@ -1604,7 +1615,7 @@ const CONTRACTS = [
 ];
 
 function location_contracts(){
-  const all  = CONTRACTS.filter(c=>c.act<=G.act);
+  const all  = CONTRACTS.filter(c=>c.act<=G.act && !c.final && !(c.id==="takeda" && G.flags.raided && !G.done.takeda));
   const open = all.filter(c=>!G.done[c.id]);
   const doneList = all.filter(c=>G.done[c.id]);
   /* The chapter-ending paper sits at the bottom and waits for the small work.
@@ -1832,7 +1843,7 @@ function convoyRun(mode){
                   "Took the convoy by force after being seen.",
                   "<p>It is not quiet and it is not clean. Hōjō is a fat man with a thin blade and he uses it badly and he does not stop until he has to.</p>"+
                   "<p class='quiet'>The box is yours. So is the name of everyone who will hear about tonight.</p>");
-              }, onLose:()=>{ G.done.convoy=true; G.act=2; act2Intro(); } });
+              } });
             }}]);
         }
       }},
@@ -1852,7 +1863,7 @@ function convoyRun(mode){
               "Took Hōjō's convoy in open battle.",
               "<p>Hōjō's men break and run, which is what hired men do. Hōjō does not run. He is too fat to run and too proud to try.</p>"+
               "<p class='quiet'>He dies badly, in the road, with his hand still on the box. You take the box. You do not take the horse.</p>");
-          }, onLose:()=>{ G.done.convoy=true; G.act=2; act2Intro(); } });
+          } });
         }});
       }},
       {ic:"◑", t:"Let Hōjō see your face before you take the box", s:"He will remember. So will Kuroda.", f:()=>{
@@ -1862,7 +1873,7 @@ function convoyRun(mode){
             "Faced Magistrate Hōjō directly and took his convoy box.",
             "<p>You let Hōjō get a good look at you first. He is the kind of man who remembers faces, because remembering faces is how men like him stay alive.</p>"+
             "<p class='quiet'>\"I will know you again,\" he says, from the road, with his blood in the road.</p><p>\"I know,\" you say. \"That is why I did it.\"</p>");
-        }, onLose:()=>{ G.done.convoy=true; G.act=2; act2Intro(); } });
+        } });
       }}]);
   }
 }
@@ -2069,8 +2080,26 @@ function act3Intro(){
     "<p class='quiet'>Not looted. Emptied. His swords are gone from the rack, his student plaques are gone from the wall, and someone has chiselled his name off the board in the drill hall with a patience that suggests they had all night.</p>"+
     "<p>On the mat in the middle of the room there is a single sheet of paper, and on it, in his careful instructor's hand: <i>Twenty koku a month, for a year. It is not enough. It was never about the money.</i></p>"+
     "<p>Shōan reads it twice. Then he folds it and puts it in his sleeve and says, in a completely level voice: \"Boats. Eleven of them. Coming for us. This is the north cove, then.\"</p>",
-    [{ic:"⚔", t:"Go to Kurosawa", s:"Five days, one old man, and a castle.", f:()=>ch3Main()},
+    [{ic:"⚔", t:"Go after Takeda", s:"He is at the north cove, waiting for the fleet.", f:()=>contractBrief(CONTRACTS.find(c=>c.id==="takeda"))},
      {ic:"◈", t:"Speak with everyone first", s:"You may not get another chance to.", f:()=>hub()}]);
+}
+
+function ch3Raid(lead){
+  G.flags.raided = true; G.done.takeda = true;
+  addLedger("Shōan was taken at the north cove.");
+  save();
+  show((lead||"")+"<div class='rule'></div><p class='narr-head'><b>The North Cove</b></p>"+
+    "<p>The boats arrive before the light does. Shōan has every student in the fishing skiffs on the far side of the island before the first keel touches sand.</p>"+
+    "<p class='quiet'>He does not get into one. Somebody has to be standing on the beach when Kuroda's men come ashore, so that they stop looking for anyone else.</p>"+
+    "<p>From the rocks above the cove, too far to reach him, you watch them put chains on him. He holds out his wrists for it, politely, and does not look up once.</p>"+
+    "<p class='gold'>They have the man who built the school. They do not have the school.</p>",
+    [{ic:"⚔", t:"Go to Kurosawa", s:"Five days, one old man, and a castle.", f:()=>ch3Main()},
+     {ic:"◈", t:"Go back to the school first", f:()=>hub()}]);
+}
+function goKurosawa(){
+  if(G.flags.raided || G.ch3steps>0) return ch3Main();
+  if(G.done.takeda) return ch3Raid();
+  return act3Intro();
 }
 
 /* ---- CHAPTER III: TAKEDA ---- */
@@ -2084,13 +2113,12 @@ function takedaRun(mode){
     CUR.choices = [
       {ic:"◈", t:"Let him live", s:"He walks into the mist with no swords.", dis: opts && opts.alive ? "Already decided" : null, f:()=>{
         honor(10); G.flags.takedaAlive = true; addLedger("Spared Instructor Takeda.");
-        hub("<p>You take his swords and let him walk down into the mist. He does not look back. You do not expect him to.</p><p class='quiet'>Shōan says nothing at all about it, which is the loudest thing he could do.</p>");
+        ch3Raid("<p>You take his swords and let him walk down into the mist. He does not look back. You do not expect him to.</p><p class='quiet'>Shōan says nothing at all about it, which is the loudest thing he could do.</p>");
       }},
       {ic:"⚔", t:"End it", s:"He does not resist.", dis: opts && opts.alive ? "Already decided" : null, f:()=>{
         G.flags.takedaAlive = false; addLedger("Executed Instructor Takeda.");
-        hub("<p>You end it. He does not resist. Afterwards you stand there for a while with the sea talking under you, and then you go back up the path.</p>");
-      }},
-      {ic:"↩", t:"Leave him where he is", f:()=>location_contracts()}
+        ch3Raid("<p>You end it. He does not resist. Afterwards you stand there for a while with the sea talking under you, and then you go back up the path.</p>");
+      }}
     ];
     show(outroHtml + "<p class='sys'>"+honAmt+" honour"+(opts&&opts.title?" · Title: "+opts.title:"")+"</p><p class='quiet'>Takeda is on his knees. What happens next is yours to decide.</p>", CUR.choices);
   };
@@ -2106,20 +2134,20 @@ function takedaRun(mode){
           show("<p>You do it the way the school taught you: no warning, no words, no chance.</p>"+
             "<p class='quiet'>He goes down onto the shingle and lies there looking surprised, which is the one thing a sword master should never look.</p>"+
             "<p>The signal fire stays unlit. But the fleet is already coming, and Kuroda does not need a fire to find an island he has been sold.</p>",
-            [{ic:"↩", t:"Return to the school", f:()=>location_contracts()}]);
+            [{ic:"↩", t:"Go back up the path", f:()=>ch3Raid()}]);
         }});
       }},
       {ic:"◐", t:"Let him speak first", s:"He has something to say. It may cost you time.", f:()=>{
         honor(6);
         show("<p>You step out of the dark and let him see you.</p>"+
           "<p>\"You will want to know why,\" Takeda says. \"Everyone wants to know why. I have had a year to make up a good reason and I have not managed it.\"</p>"+
-          "<p class='quiet'>\"I am the fourth best swordsman who was ever in Iga. That is not modesty, it is arithmetic. And I have spent twenty years in a school on a rock, training men who will leave and be forgotten and whose names will not be in any book.\"</p>"+
+          "<p class='quiet'>\"I am the fourth best swordsman who was ever in Iga. That is not modesty, it is arithmetic. And I have spent eighteen years in a school on a rock, training men who will leave and be forgotten and whose names will not be in any book.\"</p>"+
           "<p>\"Kuroda offered to put my name in a book.\" He draws, slowly. \"That is the whole reason. It is not a good reason. I am not asking you to think it is.\"</p>",
           [{ic:"⚔", t:"Fight him", s:"He is your teacher. He is very good.", f:()=>{
             startCombat("boss_betrayer",{ canFlee:false, onWin:()=>{
               G.ending_betrayalb = "duel";
               resolved(14, "Fought Instructor Takeda in an honest duel and won.",
-                "<p>He is better than you. He has been better than you for twenty years. But he is fighting a student he taught, and you are fighting a man you have watched every day for a year, and only one of you has been paying attention.</p>"+
+                "<p>He is better than you. He has been better than you for eighteen years. But he is fighting a student he taught, and you are fighting a man you have watched every day for a year, and only one of you has been paying attention.</p>"+
                 "<p class='quiet'>When it ends he is on his knees on the shingle with your blade at his throat, and he says: \"Good. That is — good.\"</p>",
                 {title:"The Student Who Surpassed"});
             }});
@@ -2130,12 +2158,12 @@ function takedaRun(mode){
       "<p>\"You came down the path,\" he says. \"Good. The rocks are for men who are ashamed.\"</p>",
       [{ic:"◑", t:"Call him out as a teacher, not an enemy", s:"Honour. He will answer it.", f:()=>{
         show("<p>\"You taught me,\" you say. \"So teach me this. Look at me and tell me why.\"</p>"+
-          "<p class='quiet'>Takeda is quiet for a long moment. The sea fills it in. Then he says the thing about the book, about being fourth, about twenty years on a rock — and when he is done he draws his sword and says, \"Now. Before I talk myself out of it.\"</p>",
+          "<p class='quiet'>Takeda is quiet for a long moment. The sea fills it in. Then he says the thing about the book, about being fourth, about eighteen years on a rock — and when he is done he draws his sword and says, \"Now. Before I talk myself out of it.\"</p>",
           [{ic:"⚔", t:"Fight", f:()=>{
             startCombat("boss_betrayer",{ canFlee:false, onWin:()=>{
               G.ending_betrayalb = "duel";
               resolved(18, "Beat Instructor Takeda in a duel on the north cove.",
-                "<p>Twenty years of Iga against one year of it, and the one year wins because the twenty years are tired and the one year is not.</p>"+
+                "<p>Eighteen years of Iga against one year of it, and the one year wins because the eighteen years are tired and the one year is not.</p>"+
                 "<p class='quiet'>He yields on the shingle with the sea behind him and says, \"Good. Tell Shōan I am sorry. He will not believe you. Tell him anyway.\"</p>",
                 {title:"The Student Who Surpassed"});
             }});
@@ -2147,7 +2175,7 @@ function takedaRun(mode){
           honor(8); G.done.takeda = true; addLedger("Defeated Instructor Takeda at the north cove.");
           show("<p>\"It does not matter,\" you tell him. \"They are already coming. You sold something that was already leaving.\"</p>"+
             "<p class='quiet'>It is the only thing you say all afternoon that actually hurts him, and he comes at you like a man trying to disagree with his own hands.</p>",
-            [{ic:"↩", t:"Return to the school", f:()=>location_contracts()}]);
+            [{ic:"↩", t:"Go back up the path", f:()=>ch3Raid()}]);
         }});
       }}]);
   }
@@ -2183,8 +2211,8 @@ function finalBattle(mode){
     h += "<p class='warn'>Saburō is not beside you. He went down on the beach road an hour ago, holding a gate that did not need holding, because he wanted the story of it.</p>";
     h += "<p class='quiet'>He is not dead. He will not fight again for a year. When they carried him past you he said, \"Do not look at me like that. Go and be the reason they came.\"</p>";
   }
-  h += "<p>You are not alone.</p>";
   if(allies.length){
+    h += "<p>You are not alone.</p>";
     allies.forEach(a=>{
       const line = {
         saburo:"<p><b>Saburō</b> steps up beside you without a word. His hands are shaking. He does not mention it.</p>",
@@ -2211,8 +2239,8 @@ function ending(mode){
   G.ended=true;
   const honored = G.honor>=70, cruel = G.honor<30;
   const spared = G.spared>0 || G.flags.takedaAlive || G.flags.gennosukeSaved || G.flags.defectorAlive;
-  let h = "<p class='narr-head'>THE LAST DAY OF THE YEAR 1582</p>";
-  h += "<p>Kuroda goes down on the shingle / the shrine path with his own men watching, and the watching is the part that matters. His retainers do not run. They simply stop. A daimyō who loses in front of his own men has already lost everything else.</p>";
+  let h = "<p class='narr-head'>THE LAST DAY OF THE YEAR 1599</p>";
+  h += "<p>Kuroda goes down on "+(mode==="blade"?"the shingle":"the shrine path")+" with his own men watching, and the watching is the part that matters. His retainers do not run. They simply stop. A daimyō who loses in front of his own men has already lost everything else.</p>";
   h += "<p>By nightfall the eleven boats are pulling away with their lanterns low. Nobody chases them. There is no need.</p>";
   h += "<p class='quiet'>On the island, the bell rings twice, and then somebody rings it a third time, which has never been allowed.</p>";
   h += "<div class='rule'></div>";
@@ -2317,8 +2345,8 @@ function epilogueScreenReturn(nm){
 function prologue(){
   G.act=1;
   show("<p class='narr-head'>PROLOGUE · <b>The Drifter</b></p>"+
-    "<p>Japan, 1582. Ten years of war and no one has won it.</p>"+
-    "<p class='quiet'>In June the great unifier Oda Nobunaga was betrayed by his own general at a temple in Kyoto and died in the fire. Since then the country has been a house with the roof taken off. Every daimyō is measuring every other daimyō. Every road has men on it who used to be soldiers and now are simply hungry.</p>"+
+    "<p>Japan, 1599. A hundred years of war, a few years of peace, and the man who made the peace is dead.</p>"+
+    "<p class='quiet'>Last autumn Toyotomi Hideyoshi, who had unified the country, died and left an heir of five. Since then the country has been a house with the roof taken off. Every daimyō is measuring every other daimyō. Every road has men on it who used to be soldiers and now are simply hungry.</p>"+
     "<p>You have no name worth speaking. Not because you lost it — because you never had one that anyone outside your village would have known. Your village is ash. Your lord died in a ditch he did not choose. You have been walking west for a month.</p>"+
     "<p>In a fishing port called Kuromachi you asked for work and were told, by a man who did not look at you, that there was an island that takes people like you, and a boat that would take you there, and that neither would appear on any chart.</p>"+
     "<p>You got on the boat.</p>",
@@ -2435,7 +2463,7 @@ function recapLines(){
     else if(G.flags.hohoNamed) L.push("You let Magistrate Hōjō see your face before you took his box. He has not forgotten it.");
     else L.push("You took Hōjō's convoy by force and the province learned the school was still alive.");
   }
-  if(G.ladder>0) L.push(G.ladder+" of the ten rungs on the Ladder are yours; those students taught you what they knew.");
+  if(G.ladder>0) L.push(G.ladder+" of the ten rungs on the Ladder are yours; each one left you harder to beat.");
   if(!G.name && G.chapter>1) L.push("You have not been called by a name yet. The school still uses your rank.");
 
   /* ---------- Chapter II ---------- */
@@ -2658,7 +2686,7 @@ function sideMission(m){
       const label = (o.gi>0?("義 +"+o.gi):(o.gi<0?("悪 "+Math.abs(o.gi)):"—")) + (o.cost?(" · "+o.cost):"");
       return {ic:"◈", t:o.t, s:label,
         dis: needs && G.mon<needs ? "You do not have "+needs+" mon" : null,
-        f:o.f};
+        f:()=>{ G.done["side_"+m.id]=true; o.f(); }};
     }).concat([{ic:"↩",t:"Leave it",f:()=>mainlandHub()}]));
 }
 
@@ -2675,9 +2703,7 @@ function mainlandHub(html){
   const ch = [];
   if(avail.length){
     ch.push({sep:"TROUBLE ON MAINLAND"});
-    avail.forEach(m=>ch.push({ic:"⚔", t:m.name, s:m.where+" — "+m.text.slice(0,80)+"…", f:()=>{
-      G.done["side_"+m.id]=true; sideMission(m);
-    }}));
+    avail.forEach(m=>ch.push({ic:"⚔", t:m.name, s:m.where+" — "+m.text.slice(0,80)+"…", f:()=>sideMission(m)}));
   }
   /* Chapter II's story contract is gated the same way Chapter I's is: the two
      small papers first. They are not optional colour — `defectorAlive` puts
@@ -2719,9 +2745,9 @@ function market(){
      {ic:"◈",t:"6 shuriken",cost:"8 mon",dis:G.mon<8?"Need 8 mon":null,f:()=>{G.mon-=8;G.kunai+=6;market();}},
      {ic:"◈",t:"2 decoctions",cost:"16 mon",dis:G.mon<16?"Need 16 mon":null,f:()=>{G.mon-=16;G.items.potion+=2;market();}},
      {ic:"◈",t:"2 bandages",cost:"6 mon",dis:G.mon<6?"Need 6 mon":null,f:()=>{G.mon-=6;G.items.bandage+=2;market();}},
-     {ic:"◈",t:"Buy information",cost:"12 mon",s:"Something useful about what comes next.",dis:G.mon<12?"Need 12 mon":null,f:()=>{
-       G.mon-=12;
-       show("<p>\"Kuroda,\" the man says, \"has a cousin in the castle. But the cousin is the one who is frightened. Not of Kuroda. Of the account book.\"</p><p class='quiet'>He will not say more and you should not push, because he is already regretting it.</p><p class='gold'>You now know <b>the Account Book</b> matters.</p><p class='sys'>Flags set. This opens a Chapter III path.</p>",
+     {ic:"◈",t:"Buy information",cost:"12 mon",s:"Something useful about what comes next.",dis:G.flags.marketInfo?"He has nothing more":(G.mon<12?"Need 12 mon":null),f:()=>{
+       G.mon-=12; G.flags.marketInfo=true; save();
+       show("<p>\"Kuroda,\" the man says, \"has a cousin in the castle. But the cousin is the one who is frightened. Not of Kuroda. Of the account book.\"</p><p class='quiet'>He will not say more and you should not push, because he is already regretting it.</p><p class='gold'>You now know <b>the Account Book</b> matters.</p><p class='sys'>You will have an edge on the stairs at Kurosawa.</p>",
          [{ic:"↩",t:"Back",f:()=>market()}]); }},
      {ic:"↩",t:"Back to the road",f:()=>mainlandHub()}]);
 }
@@ -2809,8 +2835,8 @@ function endChapter2(){
   show(mark("road")+"<p class='narr-head'>END OF CHAPTER II · <b>The Province</b></p>"+
     "<p>The gate opens at the fourth hour and the column comes through it like a bad rumour.</p>"+
     "<p class='quiet'>Kuroda Noriyuki does not ride. He walks, at the head, past your hiding place, close enough that you can see the repair in the shoulder of his dō and the ink on his fingers.</p>"+
-    "<p>Behind him: sixty men. Behind them: a wagon full of records. And in front, walking because he is in chains, <b>Shōan</b>.</p>"+
-    "<p>They have the man who built the school. They do not have the school.</p>"+
+    "<p>Behind him: sixty men. Behind them: a wagon full of records. Behind the wagon, porters carrying oars and folded sailcloth.</p>"+
+    "<p>He is not riding north to the capital. He is walking to the harbour, and there is only one thing across that water that he wants.</p>"+
     "<p class='gold'>Chapter III: the fortress, and the end of the year.</p>"+
     "<div class='rule'></div><p class='tiny'>WHAT THE SCHOOL WROTE DOWN</p>"+
     (function(){ const B=G.bread||{}; const out=[];
@@ -2868,8 +2894,8 @@ function ch3Main(){
   ch.push({ic:"◈", t:"The barracks", s:"Find out what they are keeping in the middle level.", dis:(G.done.barracks||G.done.gate)?"Done":null, f:()=>ch3Barracks()});
   ch.push({ic:"◈", t:"The shrine road", s:"Where the prisoners are moved at first light.", dis:G.done.shrine?"Done":null, f:()=>ch3Shrine()});
   ch.push({sep:"THE PEOPLE"});
-  if(hasSaburo) ch.push({ic:"◈", t:"Saburō at the inn", s:"He came anyway. He is furious about it.", f:()=>ch3Saburo()});
-  if(G.flags.gennosukeSaved || G.flags.gennosukeTaught) ch.push({ic:"◈", t:"Gennosuke's name", s:"The old Iga man knows this castle's habits.", f:()=>ch3Gennosuke()});
+  if(hasSaburo) ch.push({ic:"◈", t:"Saburō at the inn", s:"He came anyway. He is furious about it.", dis:G.flags.saburoTalked?"Done":null, f:()=>ch3Saburo()});
+  if(G.flags.gennosukeSaved || G.flags.gennosukeTaught) ch.push({ic:"◈", t:"Gennosuke's name", s:"The old Iga man knows this castle's habits.", dis:G.flags.gennosukeTalked?"Done":null, f:()=>ch3Gennosuke()});
   ch.push({sep:"ELSEWHERE"});
   ch.push({ic:"◉", t:"Where You Stand", s:"Recap of what you have done and what it has cost.", f:()=>recapFull()});
   ch.push({sep:"THE NIGHT BEFORE"});
@@ -2985,6 +3011,7 @@ function ch3Shrine(){
 }
 
 function ch3Saburo(){
+  G.flags.saburoTalked = true;
   show("<p>Saburō is in the inn's back room with his boots on the table, and he is furious.</p><p class='quiet'>\"You went without me,\" he says. \"I came on a fisherman's boat with my own money, which is all my money, and I find you already at the work. You do not get to do it on your own. You do not get to spare me.\"</p>",
     [{ic:"◈",t:"Apologise, properly",s:"義 +4 · he'll help",f:()=>{gi(4);G.trust.saburo+=3;G.flags.saburoFight=true;
       show("<p>\"Fine,\" he says, after a while. \"Fine. But I am going in with you, and if it all goes wrong, I want the part of the story where I was there.\"</p><p class='gold'>Saburō will stand at your shoulder.</p>",
@@ -2998,6 +3025,7 @@ function ch3Saburo(){
 }
 
 function ch3Gennosuke(){
+  G.flags.gennosukeTalked = true;
   show("<p>The old Iga man finds you in the market, because of course he does.</p><p class='quiet'>\"The castle has three clocks and two of them are wrong,\" he says. \"The watch on the middle level changes at the hour the bell does not ring. This is because they are afraid of the dark and do not admit it.\"</p>",
     [{ic:"◈",t:"Ask him to come in with you",s:"義 +6",f:()=>{gi(6);G.flags.gennosukeIn=true;
       show("<p>He looks at the castle for a while. \"I did not want to see another one of these from the inside,\" he says. Then he picks up his bag. \"But you are going to do it badly without me.\"</p>",
@@ -3045,12 +3073,13 @@ function ch3Assault(){
   if(allies.includes("door")) h += "<p>At the fourth hour, Saburō opens the east gate and holds it, because he was asked to, which is all he ever wanted.</p>";
   if(allies.includes("schedule")) h += "<p>You take the middle level during the change of the watch. For eleven minutes there is nobody on the stairs.</p>";
   if(allies.includes("ledger")) h += "<p>You know which cells are used for the old man, because a ledger tells you everything if you can read it faster than the people who own it.</p>";
+  if(G.flags.marketInfo) h += "<p class='quiet'>You remember what the man in the market sold you: a frightened house. The guard looks over his shoulder before he looks at you.</p>";
   if(G.flags.gennosukeTip) h += "<p class='quiet'>You remember what Gennosuke said about stairs: never take the middle of them, and never be the second man up. You take the wall side, and the guard looks the wrong way.</p>";
   h += "<p class='gold'>This is not a battle. It is a delivery.</p>";
 
   show(h,[{ic:"⚔", t:"Go", f:()=>{
     /* knowledge earned earlier is worth a real, small advantage here */
-    const prep = (G.flags.guardnames?0.10:0) + (G.flags.gennosukeTip?0.06:0) + (G.flags.book?0.06:0);
+    const prep = (G.flags.guardnames?0.10:0) + (G.flags.gennosukeTip?0.06:0) + (G.flags.book?0.06:0) + (G.flags.marketInfo?0.05:0);
     startCombat("samurai_mid",{name:"Middle Level Guard", desc:"A clean-bladed man in a household crest, standing where the stairs stop being stairs.", scale:Math.max(0.78, 1-prep), onWin:()=>ch3ShoanScene()});
   }}]);
 }
@@ -3092,7 +3121,7 @@ function ch3Kuroda(){
   show("<p>He is at the top of the middle level in a room with no furniture in it except a table and a map and a lamp, and he is not surprised.</p>"+
     "<p class='quiet'>\"You are the one who has been costing me money,\" Kuroda says. \"Sit down. I have a great deal to do and one thing to say.\"</p>"+
     "<p>You do not sit down. He does not seem to mind.</p>"+
-    "<p>\"I know what your school is,\" he says. \"A man who came out of Iga with a grudge and a talent for making weapons out of boys. In five days I will ride to the capital with a sealed authority, and in six days there will be bounties. In a month there will be your friends' heads on the bridge road.\"</p>"+
+    "<p>\"I know what your school is,\" he says. \"A man who came out of Iga with a grudge and a talent for making weapons out of boys. When the tax is sealed I will ride to the capital with a sealed authority, and in six days there will be bounties. In a month there will be your friends' heads on the bridge road.\"</p>"+
     "<p class='gold'>\"Or you can work for me. Come and be what you are, for someone who can pay for it.\"</p>",
     [{ic:"◈", t:"\"I will not.\"", s:"義 +8 · he fights you here, and loses", f:()=>{
       gi(8);
@@ -3136,9 +3165,9 @@ function bladeReadiness(){
   const wl = Math.min(G.weaponLv.katana||1, G.weaponLv.wakizashi||1);
   const SHARP = [0,6,10,15,21,28,36,46];
   const next = SHARP[Math.min(wl, SHARP.length-1)];
-  if(wl >= 4) return "<p class='sys'>Your edge is as fine as Kanae can make it. That is the only part of this you could have prepared better, and you did.</p>";
-  if(wl >= 3) return "<p class='sys'>Your blade is at level "+wl+". Serviceable against armour. The smith would still take "+next+" mon to make it better than serviceable.</p>";
-  return "<p class='warn'>Your blade is at level "+wl+". Against a man in dō armour that is not enough edge — you will be swinging at a wall. The school's smith would take "+next+" mon to fix that, and there is still time to walk back down and pay him.</p>";
+  if(wl >= 4) return "<p class='sys'>Your blade is sharp enough to bite through armour. You prepared well.</p>";
+  if(wl >= 3) return "<p class='sys'>Your blade is at level "+wl+". Serviceable against armour. A whetstone would take "+next+" mon to make it better than serviceable.</p>";
+  return "<p class='warn'>Your blade is at level "+wl+". Against a man in dō armour that is not enough edge — you will be swinging at a wall. A whetstone would take "+next+" mon to fix that, and the fisherman's boat has a whetstone.";
 }
 function ch3Final(mode){
   const allies = [];
@@ -3178,18 +3207,20 @@ function ch3Final(mode){
   if(allies.includes("gennosuke")) h += "<p>Nobody sees <b>Gennosuke</b> arrive, and then he is beside you, which is how he has always worked.</p>";
   if(allies.includes("tsuru")) h += "<p><b>Tsuru</b> is already behind Kuroda's line, sitting on the wagon of records, eating something.</p>";
   if(allies.includes("iga")) h += "<p>The <b>Iga deserter</b> from the milestone is on the far side of the beach, where the light is bad. He does not wave.</p>";
-  if(allies.includes("shoan")) h += "<p><b>Shōan</b> walked back down the hill after the cart. He is grey in the face and he will not be told to sit down.</p>";
+  if(allies.includes("shoan") && mode!=="pact") h += "<p><b>Shōan</b> walked back down the hill after the cart. He is grey in the face and he will not be told to sit down.</p>";
 
   h += "<p class='tiny'>義 "+G.gi+" ("+giLabel()+") · "+pillarLine()+"</p>";
   if(G.flags.kurodaHurt) h += "<p class='gold'>Kuroda is still carrying the wound from his own empty room.</p>";
   h += bladeReadiness();
+  h += "<p class='tiny'>Decoctions "+G.items.potion+" · Bandages "+G.items.bandage+" · "+G.mon+" mon</p>";
 
   const ch=[];
-  ch.push({ic:"⚔", t:"Draw", f:()=>{
+  ch.push({ic:"⚔", t:mode==="pact"?"Draw on Kuroda":"Draw", s:mode==="pact"?"Turn on him without a word.":undefined, f:()=>{
     const scale = (G.flags.kurodaHurt ? 0.8 : 1.0) * (mode==="captured" ? 0.9 : 1.0);
     startCombat("boss_final",{canFlee:false, scale:scale, allies:allies.filter(a=>a!=="pact"),
       onWin:()=>ch3After(mode), onLose:()=>ch3Lost(mode)});
   }});
+  ch.push({ic:"✚", t:"Check the fisherman's boat", s:"Supplies and a whetstone before you draw.", f:()=>ch3Supplies(mode)});
   if(mode==="pact"){
     ch.push({ic:"◈", t:"Put the sword down", s:"義 +30 · turn back. Costs you everything you said.", f:()=>{
       gi(30); G.flags.turnedBack = true;
@@ -3259,33 +3290,63 @@ function ch3DarkEpilogue(nm){
     [{ic:"◈", t:"Begin again", f:()=>{localStorage.removeItem(SAVE_KEY); titleScreen();}}]);
 }
 
+/* The armory is out of reach once the final chapter starts, so supplies travel
+   to the beach. Without this a player with no healing cannot win. */
+function ch3Supplies(mode){
+  let gift = "";
+  if(!G.flags.boatKit){ G.flags.boatKit = true; G.items.potion += 2; gift = "<p class='sys'>Chiyo left a bundle with him. +2 decoctions.</p>"; }
+  const SHARP = [0,6,10,15,21,28,36,46];
+  const low = G.weaponLv.katana<=G.weaponLv.wakizashi ? "katana" : "wakizashi";
+  /* After a loss the basic edge (up to level 3) is free, so an empty purse never ends the run. */
+  const free = !!(G.losses && G.losses.boss_final) && G.weaponLv[low]<3;
+  const cost = free ? 0 : SHARP[Math.min(G.weaponLv[low], SHARP.length-1)];
+  save();
+  show("<p class='narr-head'>THE BEACH · <b>The Boat</b></p>"+
+    "<p>The fisherman was paid to wait. He has a whetstone, a roll of linen, and very little to say.</p>"+gift+
+    "<p class='tiny'>"+G.mon+" mon · Decoctions "+G.items.potion+" · Bandages "+G.items.bandage+" · Katana level "+G.weaponLv.katana+" · Wakizashi level "+G.weaponLv.wakizashi+"</p>",
+    [{ic:"◈", t:"Sharpen your "+WEAPONS[low].name, cost:free?"free":cost+" mon", s:"+1 level.",
+       dis:G.weaponLv[low]>=8?"As fine as it will get":(G.mon<cost?"Need "+cost+" mon":null),
+       f:()=>{ G.mon-=cost; G.weaponLv[low]++; ch3Supplies(mode); }},
+     {ic:"◈", t:"2 decoctions", cost:"16 mon", dis:G.mon<16?"Need 16 mon":null, f:()=>{ G.mon-=16; G.items.potion+=2; ch3Supplies(mode); }},
+     {ic:"◈", t:"2 bandages", cost:"6 mon", dis:G.mon<6?"Need 6 mon":null, f:()=>{ G.mon-=6; G.items.bandage+=2; ch3Supplies(mode); }},
+     {ic:"↩", t:"Back to the beach", f:()=>ch3Final(mode)}]);
+}
+
 function ch3Lost(mode){
-  G.ended = true; recordRun(); save();
-  const nm = (G.name||"the Nameless One").slice(0,24);
+  save();
   show("<p class='narr-head'>THE BEACH · <b>Ended</b></p>"+
     "<p>You go down on the sand with the sea in your mouth and the morning going white above you.</p>"+
     "<p class='quiet'>Kuroda steps over you without stopping. That is the last insult: he does not even look down.</p>"+
     "<p>But the beach is longer than he thinks, and the boats are closer than he thinks, and one of them has a fisherman in it who was paid to wait.</p>"+
     "<p class='gold'>The school does not end today. It ends later, and slower, and without you — which is the ending every student is warned about.</p>"+
     "<p class='tiny'>Ending: <b>Unfinished</b>. "+G.ledger.length+" entries in the school's ledger. 義 "+G.gi+" ("+giLabel()+").</p>",
-    [{ic:"◈", t:"Begin again", f:()=>{localStorage.removeItem(SAVE_KEY); titleScreen();}}]);
+    [{ic:"⚔", t:"Get up and fight again", s:"Full health. You know his moves better now.", f:()=>{ G.hp=hpMax(); G.st=stMax(); ch3Final(mode); }},
+     {ic:"◈", t:"Let it end here", f:()=>{ G.ended=true; recordRun(); save();
+       show("<p class='gold'>Ending: <b>Unfinished</b>.</p>",[{ic:"◈", t:"Begin again", f:()=>{localStorage.removeItem(SAVE_KEY); titleScreen();}}]); }}]);
 }
 
 /* ---------------- CHAPTER III EPILOGUE ---------------- */
+function chooseFate(nm){
+  show("<p>There is one thing left, and it is not about you.</p><p class='quiet'>The province is headless. The school has survived. What it becomes now is a choice, and you are the one who gets to make it.</p>",
+    [{ic:"◐", t:"A shadow. Teach the lordless, never be seen.", f:()=>{G.schoolFate="shadow";ch3Epilogue(nm);}},
+     {ic:"◑", t:"A house. Stand in the open and be counted.", f:()=>{G.schoolFate="house";ch3Epilogue(nm);}},
+     {ic:"◈", t:"A door. Teach, then let everyone leave.", f:()=>{G.schoolFate="door";ch3Epilogue(nm);}}]);
+}
 function ch3Epilogue(nm){
-  recordRun();
+  if(!G.schoolFate) return chooseFate(nm);
+  if(!G.runRecorded){ G.runRecorded = true; recordRun(); }
   const g = G.gi==null?50:G.gi;
   const p = G.pillars||{fear:0,loyalty:0,infamy:0};
   const kat = G.blade.katana.name ? "<b>"+escapeHtml(G.blade.katana.name)+"</b>" : "your katana";
   const yum = G.blade.yumi.name ? "<b>"+escapeHtml(G.blade.yumi.name)+"</b>" : "your bow";
-  const kun = G.blade.kunai.name ? "<b>"+escapeHtml(G.blade.kunai.name)+"</b>" : "your kunai";
+  const kun = G.blade.kunai.name ? "<b>"+escapeHtml(G.blade.kunai.name)+"</b>" : "your shuriken";
 
   let h = "<p class='narr-head'>EPILOGUE — <b>"+escapeHtml(nm)+"</b></p>";
 
   // ---- moral alignment ending ----
   if(g>=70){
     h += "<p class='gold'>They call you a person of 義. In the villages that never learned your name you are simply \"the one who came\", and it is said the way you would say a season.</p>"+
-      "<p>You used the shadow and the blade, and you did not use them on people who could not answer. In a year like 1582 that made you strange enough to be remembered.</p>";
+      "<p>You used the shadow and the blade, and you did not use them on people who could not answer. In a year like 1599 that made you strange enough to be remembered.</p>";
   } else if(g<=30){
     h += "<p class='warn'>They call you a person of 悪. Not to your face. A man came to the school three years later asking for you by description and was told, carefully, that nobody of that description had ever been there.</p>"+
       "<p>You did what needed doing. It is possible that it was needed. It is certain that you are the one who did it, and that you know every name.</p>";
@@ -3306,7 +3367,7 @@ function ch3Epilogue(nm){
     balance:"You never chose one way, which turned out to be the whole of the school's teaching, and you the only student who ever graduated from it."
   }[G.path||"blade"];
   h += "<p>"+pathLine+"</p>";
-  h += "<p class='quiet'>Your katana was "+kat+", your bow "+yum+", and your shuriken "+kun+". You kept all three until you could not use them, and then you gave them to students who could.</p>";
+  h += "<p class='quiet'>You fought with "+kat+", "+yum+" and "+kun+". You kept all three until you could not use them, and then you gave them to students who could.</p>";
 
   // ---- what happened to the school (Ch3 choice) ----
   const fate = G.schoolFate || "shadow";
@@ -3335,12 +3396,6 @@ function ch3Epilogue(nm){
   h += "<p class='quiet' style='margin-top:16px'>Whatever you were called before, on this island you were <b>"+escapeHtml(nm)+"</b>.</p>";
 
   show(h,[
-    {ic:"◈", t:"Decide what the school becomes", s:"One last choice.", f:()=>{
-      show("<p>There is one thing left, and it is not about you.</p><p class='quiet'>The province is headless. The school has survived. What it becomes now is a choice, and you are the one who gets to make it.</p>",
-        [{ic:"◐", t:"A shadow. Teach the lordless, never be seen.", f:()=>{G.schoolFate="shadow";ch3Epilogue(nm);}},
-         {ic:"◑", t:"A house. Stand in the open and be counted.", f:()=>{G.schoolFate="house";ch3Epilogue(nm);}},
-         {ic:"◈", t:"A door. Teach, then let everyone leave.", f:()=>{G.schoolFate="door";ch3Epilogue(nm);}}]);
-    }},
     {ic:"◈", t:"Read the ledger one last time", f:()=>{
       let lh = "<p class='narr-head'>THE LEDGER OF KAGE-JIMA</p><p class='quiet'>Kept in a hand that changes with whoever is on duty. "+escapeHtml(nm)+" is written here "+G.ledger.length+" times.</p><div style='max-height:52vh;overflow:auto;border-left:2px solid var(--line);padding-left:14px;margin:14px 0'>";
       G.ledger.forEach(e=>{ lh += "<p style='margin:0 0 9px;font-size:13.5px;color:var(--dim)'><span class='tiny'>"+e.season+", day "+e.day+"</span><br>"+escapeHtml(e.txt)+"</p>"; });
@@ -3434,7 +3489,7 @@ function chapterSelect(){
   ch.push({sep:"CHOOSE"});
   ch.push({ic:"◈", t:"Chapter I — The Island", s:"Always available. The drifter, the school, the first contracts.", f:()=>startAtChapter(1)});
   ch.push({ic:ch2open?"◈":"🔒", t:"Chapter II — The Province",
-    s: ch2open ? "The mainland, six side missions, the ledger, and Gennosuke." : "Locked — finish Chapter I first.",
+    s: ch2open ? "The mainland, five side missions, the ledger, and Gennosuke." : "Locked — finish Chapter I first.",
     dis: ch2open?null:"Not yet reached", f:()=>startAtChapter(2)});
   ch.push({ic:ch3open?"◈":"🔒", t:"Chapter III — The Fortress",
     s: ch3open ? "Five days, one old man, and a castle." : "Locked — finish Chapter II first.",
@@ -3545,7 +3600,7 @@ function beginAtChapter(n){
        {ic:"◈", t:"Back to the school first", f:()=>hub()}]);
   }
   if(n===3){
-    G.act = 3; G.chapter = 3; G.chapter2Done = true;
+    G.act = 3; G.chapter = 3; G.chapter2Done = true; G.done.takeda = true; G.flags.raided = true;
     return show("<p class='narr-head'>CHAPTER III · <b>The Fortress</b></p>"+
       "<p class='quiet'>So far: Iso, the coast road, Hōjō's convoy. Then the mainland — a defecting captain brought out alive, Kuroda's ledger stolen and read, and Gennosuke taken alive and brought home to the island.</p>"+
       "<p>Then Instructor Takeda sold the island, and eleven boats came, and they took Shōan at the north cove.</p>"+
@@ -3609,7 +3664,7 @@ function titleScreen(){
     "</svg>"+
     "<div class='kanji'>影 の 学 園</div>"+
     "<h1 class='title'>Shadow <span>Academy</span></h1>"+
-    "<div class='sub'>Kage no Gakuen · Japan, 1582</div>"+
+    "<div class='sub'>Kage no Gakuen · Japan, 1599</div>"+
     "<p style='max-width:520px;margin:0 auto 22px;color:var(--dim);font-size:14px;line-height:1.7'>A nameless drifter lands on an island that appears on no chart. In the fog there is a school for the lordless — where the ronin's blade and the shinobi's shadow are taught as one thing.</p>"+
     "</div>";
   const ch=[];
@@ -3633,7 +3688,7 @@ function howToPlay(){
     "<p><b>You carry a daishō, a bow, and shuriken.</b> Switching weapons costs nothing — do it freely. The katana is balanced, the wakizashi crits, the bow hits armour, the shuriken ignores it.</p>"+
     "<p><b>Stamina</b> is spent on techniques and comes back a little every turn. Guarding restores it.</p>"+
     "<p><b>Skill points</b> come from levels. Spend them in the Curriculum. Some techniques need a specific weapon in hand. Some need the previous technique first.</p>"+
-    "<p><b>The Ladder</b> is ten senior students. Beat one, and they teach you their technique — that is the fastest way to learn, and the hardest.</p>"+
+    "<p><b>The Ladder</b> is ten senior students. Beat one and you gain a permanent boost. Techniques still come from the Curriculum.</p>"+
     "<p><b>Paths</b> unlock at level 5. They are not permanent; you can change one for 40 mon.</p>"+
     "<p><b>Honour</b> is what the province thinks of you. It changes prices, dialogue, what titles you earn, and how your story ends. The shadow roads give more honour; the blade roads give more coin and more fame.</p>"+
     "<p><b>Wounds</b> linger until Chiyo treats them. They cut your maximum health.</p>"+
