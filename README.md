@@ -1,6 +1,6 @@
 # SHADOW ACADEMY — 影の学園 · Kage no Gakuen
 
-A single-file text RPG set in Japan, 1582. No downloads, no build step, no server, no external assets.
+A single-file text RPG set in Japan, 1599. No downloads, no build step, no server, no external assets.
 Open `index.html` in any browser — desktop or phone — and play.
 
 ---
@@ -17,9 +17,7 @@ You swear the only oath the school asks for:
 
 That oath is tested across three chapters, and the game never tells you which answer is correct.
 
-**Scope:** ~32,000 words of narrative · 3 chapters · 6 main missions · 21 side missions and road
-events · 4 final routes · 25 skills · 4 paths · 10 Ladder rungs · 90–120 minutes for a first
-playthrough.
+**Scope:** 3 chapters · 5 side missions · 4 paths · 10 Ladder rungs · several endings.
 
 ---
 
@@ -50,6 +48,7 @@ everything you have done or refused to do in the first two chapters, and then a 
 | **Contracts, two approaches** | Most jobs offer a **shadow road** (quiet, cheap, high 義) and a **blade road** (loud, well paid, feared). Both work. They are remembered differently. |
 | **Named weapons** | Your katana starts nameless. Name it, and it gains a trait and becomes a thing the world mentions. |
 | **The Ledger** | The school writes down what you do. It is readable at any time, and it is read back to you at the end. |
+| **Learning from losses** | Each loss to the same enemy makes it 10% weaker (up to 30%), so no fight is a permanent wall. |
 | **Lingering injuries** | Wounds that don't heal with a good night's sleep and change how you play. |
 | **The maintenance ritual** | Oil, cloth, patience. A small daily act that is also the whole theme of the game. |
 | **Chapter select** | Once you have *reached* a chapter, you can jump back to it from the title screen. Locked chapters stay locked — no skipping ahead. |
@@ -94,6 +93,6 @@ entirely historical.
 
 ## Credits
 
-Written and built as a single-file browser game. The historical frame is 1582 — the year Oda
-Nobunaga died and the year the province in this story becomes possible. All named characters are
+Written and built as a single-file browser game. The historical frame is 1599 — the year after
+Toyotomi Hideyoshi died, and the year the province in this story becomes possible. All named characters are
 fictional.
